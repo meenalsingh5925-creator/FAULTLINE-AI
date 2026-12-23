@@ -1,0 +1,6 @@
+experiment,score_column,top_candidate,ground_truth_available,top1_accuracy,top3_accuracy,reciprocal_rank
+E1_Metrics_Only,metrics_score,redis,True,0.0,0.0,0.25
+E2_Logs_Only,logs_score,adservice,True,0.0,1.0,0.3333333333333333
+E3_Traces_Only,traces_score,checkoutservice,True,1.0,1.0,1.0
+E4_Three_Channel,three_channel_score,frontendservice,True,0.0,1.0,0.5
+E5_Graph_Enhanced,graph_enhanced_score,checkoutservice,True,1.0,1.0,1.0
