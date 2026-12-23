@@ -1,0 +1,11 @@
+container_name,unique_templates,rare_templates,mean_surprisal,rare_event_count,rare_event_rate
+adservice,1,0,0.0,0.0,0.0
+cartservice,4,0,3.525138318237934,0.0,0.0
+checkoutservice,6,0,2.931161003983302,0.0,0.0
+currencyservice,2,0,1.17004635710045,0.0,0.0
+emailservice,1,0,0.0,0.0,0.0
+frontend,12,0,4.495582807447822,0.0,0.0
+paymentservice,515,514,10.125750192301004,669.0,0.5
+recommendationservice,5,3,5.76141733135689,208.0,0.01608786449067987
+redis,5,0,2.321928094887362,0.0,0.0
+shippingservice,2,0,1.0,0.0,0.0
