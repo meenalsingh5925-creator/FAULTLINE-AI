@@ -1,0 +1,8 @@
+service,in_degree,out_degree,betweenness
+checkoutservice,1,4,0.06666666666666667
+productcatalogservice,3,0,0.0
+frontendservice,0,4,0.0
+currencyservice,2,0,0.0
+recommendationservice,1,1,0.0
+emailservice,1,0,0.0
+paymentservice,1,0,0.0
