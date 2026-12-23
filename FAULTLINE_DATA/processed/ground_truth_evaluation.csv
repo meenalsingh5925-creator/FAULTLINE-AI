@@ -1,0 +1,2 @@
+evaluation_status,ground_truth_service,predicted_top1,ground_truth_rank,top1_accuracy,top3_accuracy,reciprocal_rank
+EVALUATED,checkoutservice,checkoutservice,1,1.0,1.0,1.0
