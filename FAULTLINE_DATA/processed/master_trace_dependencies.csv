@@ -1,0 +1,10 @@
+parent_service,serviceName,observed_calls,mean_child_duration
+checkoutservice,currencyservice,2323,1027.7145931984503
+checkoutservice,emailservice,669,319.95665171898355
+checkoutservice,paymentservice,669,282.203288490284
+checkoutservice,productcatalogservice,1655,15.571601208459214
+frontendservice,checkoutservice,669,356984.14648729446
+frontendservice,currencyservice,52421,880.1469640029759
+frontendservice,productcatalogservice,84412,13.713192437094252
+frontendservice,recommendationservice,12929,3915.0283084538632
+recommendationservice,productcatalogservice,12929,14.257792559362674
