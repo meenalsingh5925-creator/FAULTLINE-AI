@@ -1,0 +1,10 @@
+source,target,observed_calls,mean_duration,error_rate
+checkoutservice,currencyservice,2323.0,1027.7145931984503,0.0
+checkoutservice,emailservice,669.0,319.95665171898355,0.0
+checkoutservice,paymentservice,669.0,282.203288490284,0.0
+checkoutservice,productcatalogservice,1655.0,15.571601208459214,0.0
+frontendservice,checkoutservice,669.0,356984.14648729446,0.0
+frontendservice,currencyservice,52421.0,880.1469640029759,0.0
+frontendservice,productcatalogservice,84412.0,13.713192437094252,0.0
+frontendservice,recommendationservice,12929.0,3915.0283084538632,0.0
+recommendationservice,productcatalogservice,12929.0,14.257792559362674,0.0
