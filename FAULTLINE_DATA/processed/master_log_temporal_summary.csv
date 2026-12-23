@@ -1,0 +1,11 @@
+container_name,total_windows,total_logs,anomaly_windows,max_absolute_robust_z,log_anomaly_rate
+adservice,23,9976,0,2.698,0.0
+cartservice,23,17090,0,1.5265,0.0
+checkoutservice,23,1946,0,3.3725,0.0
+currencyservice,23,52457,0,1.266966216216216,0.0
+emailservice,23,649,0,3.3725,0.0
+frontend,23,58818,0,2.3888541666666665,0.0
+paymentservice,23,1298,0,3.3725,0.0
+recommendationservice,23,12433,0,1.5046538461538463,0.0
+redis,23,20,0,2.1315436333487447,0.0
+shippingservice,23,9858,0,2.398222222222222,0.0
