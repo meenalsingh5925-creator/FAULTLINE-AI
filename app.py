@@ -1,11 +1,13 @@
 
-from __future__ import annotations
+# =============================================================================
+# FAULTLINE AI | Research Reliability Intelligence Dashboard
+# FRONTIER//26 | Evidence-first, research-oriented build
+# =============================================================================
 
-import os
-import re
 from pathlib import Path
-from datetime import datetime
-from typing import Any
+import math
+import re
+import json
 
 import numpy as np
 import pandas as pd
@@ -13,909 +15,1055 @@ import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
 
-# ============================================================================
-# FAULTLINE AI
-# Autonomous Software Reliability Engineering & Root Cause Investigation
-# Research Dashboard | FRONTIER//26
-# ============================================================================
+# -----------------------------------------------------------------------------
+# 1. PAGE CONFIGURATION
+# -----------------------------------------------------------------------------
 
 st.set_page_config(
     page_title="FAULTLINE AI | Reliability Intelligence",
-    page_icon="◈",
+    page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-APP_DIR = Path(__file__).resolve().parent
-SKIP_DIRS = {
-    ".git", ".venv", "venv", "__pycache__",
-    ".streamlit", "node_modules", "site-packages"
-}
-SUPPORTED = {".csv", ".parquet"}
-MAX_PREVIEW_ROWS = 5000
-MAX_FILE_BYTES_FOR_FULL_CSV = 35 * 1024 * 1024
+# -----------------------------------------------------------------------------
+# 2. DESIGN SYSTEM
+# -----------------------------------------------------------------------------
 
-# Previously reported exploratory benchmark results.
-# These are not recalculated or independently validated here.
-EXPLORATORY_RESULTS = pd.DataFrame([
-    {
-        "Configuration": "Metrics only",
-        "Top-1 accuracy": 14.44,
-        "Top-3 accuracy": 50.00,
-        "MRR": 0.395,
-        "Mean ground-truth rank": 3.844,
-    },
-    {
-        "Configuration": "Metrics + logs",
-        "Top-1 accuracy": 13.33,
-        "Top-3 accuracy": 37.78,
-        "MRR": 0.345,
-        "Mean ground-truth rank": 4.589,
-    },
-    {
-        "Configuration": "All channels",
-        "Top-1 accuracy": 3.33,
-        "Top-3 accuracy": 26.67,
-        "MRR": 0.252,
-        "Mean ground-truth rank": 5.267,
-    },
-])
-
-
-# ============================================================================
-# DESIGN SYSTEM
-# ============================================================================
-
-st.markdown("""
+st.markdown(
+    """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap');
 
 :root {
-    --bg: #080d17;
-    --panel: #101a2a;
-    --line: #23334a;
-    --text: #e8f0fa;
-    --muted: #91a3bb;
-    --cyan: #55d6e8;
-    --lime: #b9f27c;
-    --violet: #a99bff;
+  --bg:#080d16;
+  --surface:#101a2a;
+  --surface2:#142238;
+  --border:#354d6b;
+  --text:#edf4ff;
+  --muted:#a9bbd1;
+  --cyan:#56d8e8;
+  --blue:#6b91ff;
+  --purple:#ae91ff;
+  --green:#55d6a4;
+  --amber:#f4c16b;
+  --red:#ff7188;
 }
 
 html, body, [class*="css"] {
-    font-family: 'Manrope', sans-serif;
+  font-family:Inter,sans-serif;
 }
 
 .stApp {
-    background:
-        radial-gradient(
-            circle at 78% 0%,
-            #14243b 0%,
-            #080d17 43%,
-            #070b13 100%
-        );
-    color: var(--text);
+  background:
+    radial-gradient(ellipse at 8% 0%,rgba(50,105,190,.18),transparent 34%),
+    radial-gradient(ellipse at 95% 4%,rgba(139,83,204,.15),transparent 30%),
+    linear-gradient(135deg,#080d16 0%,#0b1422 55%,#080d16 100%) !important;
+  color:var(--text) !important;
 }
 
 [data-testid="stHeader"] {
-    background: rgba(8,13,23,.86);
+  background:rgba(8,13,22,.88);
 }
 
 [data-testid="stSidebar"] {
-    background: linear-gradient(180deg,#0d1727,#080e19);
-    border-right: 1px solid var(--line);
+  background:linear-gradient(180deg,#0c1523,#090f19) !important;
+  border-right:1px solid var(--border);
 }
 
 [data-testid="stSidebar"] * {
-    color: var(--text);
+  color:var(--text) !important;
 }
 
-h1, h2, h3 {
-    color: var(--text) !important;
-    letter-spacing: -.035em;
+[data-testid="stMain"],
+[data-testid="stAppViewContainer"] {
+  background:transparent !important;
 }
 
-p, li, label {
-    color: #c6d3e3;
+.main .block-container {
+  max-width:1500px;
+  padding-top:1.7rem;
+  padding-bottom:3rem;
 }
+
+h1,h2,h3,h4 {
+  font-family:'Space Grotesk',sans-serif !important;
+  color:#f5f8ff !important;
+}
+
+p, label, span, li {
+  color:inherit;
+}
+
+small {
+  color:var(--muted);
+}
+
+/* HERO */
 
 .hero {
-    padding: 30px 32px;
-    border: 1px solid #28415b;
-    border-radius: 20px;
-    background: linear-gradient(
-        120deg,
-        rgba(21,43,65,.94),
-        rgba(13,22,38,.96)
-    );
-    box-shadow: 0 18px 60px rgba(0,0,0,.20);
-    margin: 4px 0 24px 0;
+  background:linear-gradient(
+    115deg,
+    rgba(21,48,78,.98),
+    rgba(20,27,51,.98) 60%,
+    rgba(39,27,64,.96)
+  );
+  border:1px solid #456384;
+  border-left:4px solid var(--cyan);
+  border-radius:20px;
+  padding:28px 32px;
+  margin:0 0 24px 0;
+  box-shadow:0 14px 42px rgba(0,0,0,.28);
+  position:relative;
+  overflow:hidden;
 }
 
-.eyebrow {
-    font-family: 'DM Mono', monospace;
-    color: var(--cyan);
-    font-size: 11px;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    margin-bottom: 12px;
+.hero:after {
+  content:"";
+  position:absolute;
+  width:240px;
+  height:240px;
+  right:-80px;
+  top:-120px;
+  border:1px solid rgba(86,216,232,.18);
+  border-radius:50%;
+  box-shadow:
+    0 0 0 28px rgba(86,216,232,.025),
+    0 0 0 58px rgba(86,216,232,.02);
 }
 
-.hero h1 {
-    font-size: clamp(32px,4vw,52px);
-    line-height: 1.05;
-    margin: 0 0 12px 0;
-    font-weight: 800;
+.hero-kicker,.eyebrow,.section-label {
+  font-family:'DM Mono',monospace;
+  text-transform:uppercase;
+  letter-spacing:2px;
+  font-size:10px;
+  color:var(--cyan) !important;
 }
 
-.hero p {
-    color: #b8c8da;
-    max-width: 850px;
-    margin: 0;
-    font-size: 15px;
-    line-height: 1.75;
+.hero-title {
+  font:700 clamp(29px,4vw,45px)/1.12 'Space Grotesk',sans-serif;
+  color:#ffffff !important;
+  margin-top:10px;
 }
+
+.hero-desc {
+  color:#d0deef !important;
+  max-width:850px;
+  line-height:1.7;
+  font-size:13px;
+  margin-top:12px;
+}
+
+/* PAGE HERO */
+
+.page-hero {
+  background:linear-gradient(
+    115deg,
+    #142b45 0%,
+    #17223b 58%,
+    #282044 100%
+  );
+  border:1px solid #405b7d;
+  border-left:4px solid var(--cyan);
+  border-radius:16px;
+  padding:20px 24px;
+  margin-bottom:22px;
+  box-shadow:0 9px 28px rgba(0,0,0,.25);
+}
+
+.page-hero .page-title {
+  font:700 29px 'Space Grotesk',sans-serif;
+  color:#ffffff !important;
+}
+
+.page-hero .page-desc {
+  color:#d0dced !important;
+  font-size:12px;
+  margin-top:6px;
+  line-height:1.6;
+}
+
+/* METRIC CARDS */
 
 .metric-card {
-    background: linear-gradient(145deg,#142238,#0d1726);
-    border: 1px solid #263b54;
-    border-radius: 15px;
-    padding: 18px 19px;
-    min-height: 112px;
+  background:linear-gradient(145deg,#172a43,#101b2c) !important;
+  border:1px solid #405b7a !important;
+  border-radius:15px;
+  padding:17px 19px;
+  min-height:112px;
+  box-shadow:0 8px 24px rgba(0,0,0,.15);
 }
 
 .metric-label {
-    color: #94a9c2;
-    font-family: 'DM Mono', monospace;
-    font-size: 10px;
-    letter-spacing: .12em;
-    text-transform: uppercase;
+  color:#c0d1e6 !important;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:1.3px;
+  text-transform:uppercase;
 }
 
 .metric-value {
-    color: #f1f7ff;
-    font-size: 29px;
-    font-weight: 800;
-    margin-top: 8px;
+  color:#ffffff !important;
+  font:700 28px 'Space Grotesk',sans-serif;
+  margin-top:8px;
 }
 
-.metric-note {
-    color: #8da2bb;
-    font-size: 11px;
-    margin-top: 3px;
+.metric-caption {
+  color:#b4c6dd !important;
+  font-size:10px;
+  margin-top:4px;
 }
 
-.section-kicker {
-    color: var(--cyan);
-    font-family: 'DM Mono', monospace;
-    font-size: 10px;
-    letter-spacing: .16em;
-    text-transform: uppercase;
-    margin: 22px 0 8px;
+/* PANELS */
+
+.panel {
+  background:linear-gradient(145deg,#17273d,#101a2a) !important;
+  border:1px solid #3a526f !important;
+  border-radius:15px;
+  padding:18px;
+  margin-bottom:14px;
+  box-shadow:0 7px 20px rgba(0,0,0,.12);
 }
 
-.info-panel {
-    border: 1px solid #263b54;
-    background: #0d1726;
-    border-radius: 14px;
-    padding: 17px 19px;
-    margin: 8px 0 14px;
+.panel-title {
+  font:600 16px 'Space Grotesk',sans-serif;
+  color:#ffffff !important;
+  margin-bottom:7px;
 }
 
-.info-panel p {
-    margin: 5px 0;
-    color: #b9c9da;
-    line-height: 1.65;
-    font-size: 13px;
+.panel-copy {
+  color:#c8d7e9 !important;
+  font-size:12px;
+  line-height:1.65;
 }
 
-.tag {
-    display: inline-block;
-    border: 1px solid #31516a;
-    border-radius: 999px;
-    padding: 4px 9px;
-    color: #8ce5ee;
-    font: 10px 'DM Mono', monospace;
-    letter-spacing: .05em;
-    margin: 3px 5px 3px 0;
+.status-chip {
+  display:inline-block;
+  padding:5px 10px;
+  border-radius:30px;
+  border:1px solid #32876d;
+  background:rgba(85,214,164,.12);
+  color:#7cf0be !important;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:1px;
 }
 
-.muted {
-    color: #91a3bb;
-    font-size: 12px;
+.small-muted {
+  color:#b3c3d8 !important;
+  font-size:11px;
 }
+
+.section-label {
+  margin:24px 0 10px;
+}
+
+/* STREAMLIT METRICS */
 
 div[data-testid="stMetric"] {
-    background: #101a2a;
-    border: 1px solid #263b54;
-    padding: 13px 15px;
-    border-radius: 13px;
+  background:linear-gradient(145deg,#17273d,#101a2a) !important;
+  border:1px solid #3a526f !important;
+  border-radius:13px;
+  padding:13px;
 }
 
-div[data-testid="stMetricLabel"] {
-    color: #9bb0c7;
+div[data-testid="stMetricLabel"],
+div[data-testid="stMetricLabel"] * {
+  color:#c0d1e6 !important;
 }
 
-div[data-testid="stMetricValue"] {
-    color: #f2f7ff;
+div[data-testid="stMetricValue"],
+div[data-testid="stMetricValue"] * {
+  color:#ffffff !important;
 }
 
-div[data-baseweb="select"] > div,
+/* ALERTS */
+
+div[data-testid="stAlert"] {
+  background:linear-gradient(120deg,#172b43,#111e30) !important;
+  border:1px solid #45617e !important;
+  border-left:4px solid var(--cyan) !important;
+  border-radius:12px !important;
+  color:#ffffff !important;
+}
+
+div[data-testid="stAlert"] * {
+  color:#ffffff !important;
+}
+
+/* DATA TABLES */
+
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+  background:#101a2a !important;
+  border:1px solid #3a526f !important;
+  border-radius:12px;
+  overflow:hidden;
+}
+
+/* TABS */
+
+button[data-baseweb="tab"] {
+  color:#c3d1e3 !important;
+}
+
+button[data-baseweb="tab"][aria-selected="true"] {
+  color:var(--cyan) !important;
+  border-bottom-color:var(--cyan) !important;
+}
+
+/* SELECTBOXES */
+
+div[data-baseweb="select"] > div {
+  background:#142238 !important;
+  border:1px solid #496482 !important;
+}
+
+div[data-baseweb="select"] * {
+  color:#ffffff !important;
+}
+
+/* DROPDOWN MENU */
+
+[data-baseweb="popover"],
+[data-baseweb="menu"] {
+  background:#142238 !important;
+}
+
+[data-baseweb="menu"] * {
+  color:#ffffff !important;
+}
+
+/* INPUTS */
+
 div[data-baseweb="input"] > div,
-div[data-baseweb="textarea"] > div {
-    background: #101a2a !important;
-    border-color: #344a63 !important;
-    color: #f0f6ff !important;
+textarea,
+input {
+  background:#142238 !important;
+  border-color:#496482 !important;
+  color:#ffffff !important;
+  caret-color:#56d8e8 !important;
 }
 
-input, textarea {
-    color: #f0f6ff !important;
+input::placeholder,
+textarea::placeholder {
+  color:#a9bbd1 !important;
 }
 
-[data-testid="stDataFrame"] {
-    border: 1px solid #263b54;
-    border-radius: 12px;
-    overflow: hidden;
+/* EXPANDERS */
+
+[data-testid="stExpander"] {
+  background:linear-gradient(145deg,#15263c,#101a2a) !important;
+  border:1px solid #3a526f !important;
+  border-radius:12px !important;
 }
 
-.stButton button {
-    background: linear-gradient(90deg,#17485a,#176071);
-    color: #f4fbff;
-    border: 1px solid #3c8293;
-    border-radius: 9px;
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary p {
+  color:#ffffff !important;
 }
 
-.stButton button:hover {
-    border-color: #78e7f0;
-    color: white;
+/* BUTTONS */
+
+.stButton > button {
+  background:linear-gradient(100deg,#214b7a,#394b91) !important;
+  color:#ffffff !important;
+  border:1px solid #587ba6 !important;
+  border-radius:9px;
 }
+
+.stButton > button:hover {
+  border-color:var(--cyan) !important;
+  color:#ffffff !important;
+  box-shadow:0 0 14px rgba(86,216,232,.22);
+}
+
+/* SIDEBAR RADIO */
+
+[data-testid="stSidebar"] [role="radiogroup"] label {
+  color:#edf4ff !important;
+}
+
+/* CHECKBOXES AND RADIO TEXT */
+
+[data-testid="stCheckbox"] label,
+[data-testid="stRadio"] label {
+  color:#edf4ff !important;
+}
+
+/* SEPARATORS */
 
 hr {
-    border-color: #24364c;
+  border-color:#344961 !important;
 }
+
+/* CAPTIONS */
+
+[data-testid="stCaptionContainer"],
+[data-testid="stCaptionContainer"] * {
+  color:#aebfd4 !important;
+}
+
+/* CHART CONTAINER */
+
+[data-testid="stPlotlyChart"] {
+  background:rgba(13,24,40,.30);
+  border:1px solid rgba(65,91,121,.45);
+  border-radius:13px;
+  padding:5px;
+}
+
+/* FOOTER */
 
 footer {
-    visibility: hidden;
+  visibility:hidden;
 }
 </style>
-""", unsafe_allow_html=True)
+""",
+    unsafe_allow_html=True,
+)
 
+# -----------------------------------------------------------------------------
+# 3. ARTIFACT REGISTRY
+# -----------------------------------------------------------------------------
 
-# ============================================================================
-# DATA DISCOVERY
-# ============================================================================
+ARTIFACTS = {
+    "benchmark_results": "step54_incident_level_results.csv",
+    "benchmark_summary": "step54_benchmark_summary.csv",
+    "benchmark_coverage": "step54_evaluation_coverage.csv",
+    "processing_failures": "step54_processing_failures.csv",
+    "ground_truth_evaluation": "ground_truth_evaluation.csv",
+    "ablation_results": "research_ablation_results.csv",
 
-def candidate_roots() -> list[Path]:
+    "metric_events": "master_metric_anomalies.csv",
+    "metric_summary": "master_metric_summary.csv",
+    "metric_ranking": "step53_metric_service_ranking.csv",
+    "metric_calibrated_summary": "step53_calibrated_metric_summary.csv",
+
+    "log_templates": "master_log_templates.csv",
+    "log_template_summary": "master_log_template_summary.csv",
+    "log_windows": "master_log_windows.csv",
+    "log_temporal_summary": "master_log_temporal_summary.csv",
+    "log_events": "master_log_anomaly_events.csv",
+
+    "trace_events": "master_trace_anomalies.csv",
+    "trace_summary": "master_trace_summary.csv",
+    "trace_dependencies": "master_trace_dependencies.csv",
+    "trace_ranking": "step53_trace_service_ranking.csv",
+    "operation_trace_audit": "step54_8_operation_trace_audit.csv",
+    "operation_trace_ranking": "step54_8_operation_normalized_trace_ranking.csv",
+    "parent_child_evidence": "step54_9_parent_child_evidence.csv",
+    "temporal_trace_summary": "step54_9_trace_temporal_summary.csv",
+    "temporal_trace_windows": "step54_9_trace_temporal_windows.csv",
+
+    "multi_signal_ranking": "master_multi_signal_ranking.csv",
+    "fusion_evidence": "three_channel_evidence_fusion.csv",
+    "fusion_ranking": "three_channel_root_cause_ranking.csv",
+    "graph_ranking": "graph_enhanced_root_cause_ranking.csv",
+    "root_cause_ranking": "root_cause_candidate_ranking.csv",
+    "root_cause_explanations": "root_cause_explanations_v2.csv",
+    "service_metric_evidence": "service_metric_evidence.csv",
+    "service_evidence_summary": "service_evidence_summary.csv",
+    "service_trace_evidence": "service_trace_evidence.csv",
+    "service_graph_features": "service_graph_features.csv",
+    "dependency_edges": "dependency_graph_edges.csv",
+}
+
+# -----------------------------------------------------------------------------
+# 4. DATA DIRECTORY AND LOADING
+# -----------------------------------------------------------------------------
+
+def locate_data_directory():
 
     candidates = [
-        APP_DIR / "FAULTLINE_DATA" / "processed",
-        APP_DIR / "FAULTLINE_DATA",
-        APP_DIR / "data" / "processed",
-        APP_DIR / "data",
-        APP_DIR,
+        Path(__file__).resolve().parent / "FAULTLINE_DATA" / "processed",
+        Path.cwd() / "FAULTLINE_DATA" / "processed",
+        Path.cwd() / "data" / "processed",
+        Path.cwd() / "processed",
+        Path.cwd() / "artifacts",
         Path("/content/FAULTLINE_DATA/processed"),
-        Path("/content/FAULTLINE_DATA"),
     ]
 
-    unique = []
-    seen = set()
+    existing = [
+        candidate
+        for candidate in candidates
+        if candidate.exists() and candidate.is_dir()
+    ]
 
-    for path in candidates:
+    if existing:
 
-        try:
-            key = str(path.resolve())
-        except Exception:
-            key = str(path)
-
-        if key not in seen and path.exists() and path.is_dir():
-            seen.add(key)
-            unique.append(path)
-
-    return unique
-
-
-def discover_files() -> list[dict[str, Any]]:
-
-    found = {}
-
-    for root in candidate_roots():
-
-        try:
-
-            for current, dirs, filenames in os.walk(root):
-
-                dirs[:] = [
-                    d for d in dirs
-                    if d not in SKIP_DIRS
-                ]
-
-                current_path = Path(current)
-
-                try:
-                    depth = len(current_path.relative_to(root).parts)
-                except Exception:
-                    depth = 0
-
-                if depth > 7:
-                    dirs[:] = []
-                    continue
-
-                for filename in filenames:
-
-                    path = current_path / filename
-
-                    if path.suffix.lower() not in SUPPORTED:
-                        continue
-
-                    try:
-
-                        resolved = path.resolve()
-                        stat = resolved.stat()
-                        key = str(resolved)
-
-                        found[key] = {
-                            "path": resolved,
-                            "name": resolved.name,
-                            "relative": (
-                                str(resolved.relative_to(APP_DIR))
-                                if resolved.is_relative_to(APP_DIR)
-                                else str(resolved)
-                            ),
-                            "extension": resolved.suffix.lower(),
-                            "bytes": stat.st_size,
-                            "modified": datetime.fromtimestamp(
-                                stat.st_mtime
-                            ),
-                        }
-
-                    except Exception:
-                        continue
-
-        except Exception:
-            continue
-
-    return sorted(
-        found.values(),
-        key=lambda x: (
-            x["name"].lower(),
-            x["relative"].lower()
+        return max(
+            existing,
+            key=lambda directory: sum(
+                (directory / filename).exists()
+                for filename in ARTIFACTS.values()
+            ),
         )
-    )
+
+    return candidates[0]
 
 
-@st.cache_data(show_spinner=False, ttl=300)
-def load_preview(
-    path_string: str,
-    extension: str,
-    file_size: int
-):
+DATA_DIR = locate_data_directory()
 
-    path = Path(path_string)
+
+@st.cache_data(show_spinner=False)
+def load_csv(path_string, modified_time):
 
     try:
 
-        if extension == ".csv":
-
-            frame = pd.read_csv(
-                path,
-                nrows=MAX_PREVIEW_ROWS,
-                low_memory=False,
-                on_bad_lines="skip",
-                encoding_errors="replace",
-            )
-
-            if (
-                file_size > MAX_FILE_BYTES_FOR_FULL_CSV
-                or len(frame) >= MAX_PREVIEW_ROWS
-            ):
-                note = (
-                    f"CSV preview limited to the first "
-                    f"{len(frame):,} rows."
-                )
-            else:
-                note = "CSV loaded for inspection."
-
-            return frame, note, None
-
-        if extension == ".parquet":
-
-            import pyarrow.parquet as pq
-
-            parquet_file = pq.ParquetFile(path)
-
-            batches = parquet_file.iter_batches(
-                batch_size=MAX_PREVIEW_ROWS
-            )
-
-            first = next(iter(batches), None)
-
-            frame = (
-                first.to_pandas()
-                if first is not None
-                else pd.DataFrame()
-            )
-
-            total = (
-                parquet_file.metadata.num_rows
-                if parquet_file.metadata
-                else None
-            )
-
-            note = (
-                f"Parquet preview: {len(frame):,} rows shown"
-                + (
-                    f" of {total:,}."
-                    if total is not None
-                    else "."
-                )
-            )
-
-            return frame, note, total
-
-        return None, "Unsupported file type.", None
-
-    except Exception as exc:
-
-        return (
-            None,
-            f"Could not read artifact: {type(exc).__name__}: {exc}",
-            None,
+        return pd.read_csv(
+            path_string,
+            low_memory=False,
+            encoding_errors="replace",
+            on_bad_lines="skip",
         )
 
+    except Exception:
 
-def human_size(size: int) -> str:
-
-    value = float(size)
-
-    for unit in ("B", "KB", "MB", "GB"):
-
-        if value < 1024 or unit == "GB":
-            return f"{value:.1f} {unit}"
-
-        value /= 1024
-
-    return f"{value:.1f} GB"
+        return None
 
 
-def safe_name(value: str) -> str:
+def get_data(key):
 
-    return re.sub(
-        r"[^a-z0-9]+",
-        " ",
-        str(value).lower()
-    ).strip()
+    filename = ARTIFACTS.get(key)
+
+    if not filename:
+        return None
+
+    path = DATA_DIR / filename
+
+    if not path.exists():
+        return None
+
+    return load_csv(
+        str(path),
+        path.stat().st_mtime,
+    )
 
 
-def find_column(
-    columns: list[str],
-    patterns: list[str]
-) -> str | None:
+def first_data(*keys):
 
-    normalized = {
-        column: safe_name(column)
-        for column in columns
-    }
+    for key in keys:
 
-    for pattern in patterns:
+        frame = get_data(key)
 
-        p = safe_name(pattern)
-
-        for column, norm in normalized.items():
-
-            if norm == p:
-                return column
-
-    for pattern in patterns:
-
-        p = safe_name(pattern)
-
-        for column, norm in normalized.items():
-
-            if p in norm:
-                return column
+        if frame is not None and not frame.empty:
+            return frame
 
     return None
 
 
-def numeric_columns(df: pd.DataFrame) -> list[str]:
+def find_col(df, names):
 
-    cols = []
+    if df is None:
+        return None
 
-    for col in df.columns:
-
-        if pd.api.types.is_numeric_dtype(df[col]):
-            cols.append(str(col))
-
-        elif df[col].dtype == object:
-
-            converted = pd.to_numeric(
-                df[col],
-                errors="coerce"
-            )
-
-            if converted.notna().sum() >= max(
-                3,
-                int(len(df) * 0.65)
-            ):
-                cols.append(str(col))
-
-    return cols
-
-
-def categorical_columns(df: pd.DataFrame) -> list[str]:
-
-    return [
-        str(c)
+    lookup = {
+        str(c).strip().lower(): c
         for c in df.columns
-        if (
-            not pd.api.types.is_numeric_dtype(df[c])
-            and df[c].nunique(dropna=True) <= 100
+    }
+
+    for name in names:
+
+        if name.lower() in lookup:
+            return lookup[name.lower()]
+
+    return None
+
+
+def numeric_col(df, names):
+
+    col = find_col(df, names)
+
+    if col is None:
+        return None
+
+    values = pd.to_numeric(
+        df[col],
+        errors="coerce",
+    )
+
+    return values if values.notna().any() else None
+
+
+def fmt(value, digits=2):
+
+    try:
+
+        if pd.isna(value):
+            return "—"
+
+        number = float(value)
+
+        if abs(number) >= 1000:
+            return f"{number:,.0f}"
+
+        return f"{number:.{digits}f}"
+
+    except Exception:
+
+        return (
+            str(value)
+            if value is not None
+            else "—"
         )
-    ]
 
 
-def show_metric(
-    label: str,
-    value: str,
-    note: str = ""
+# -----------------------------------------------------------------------------
+# 5. REUSABLE UI HELPERS
+# -----------------------------------------------------------------------------
+
+def page_header(
+    title,
+    description,
+    section="RELIABILITY INTELLIGENCE",
 ):
 
     st.markdown(
         f"""
-        <div class="metric-card">
-            <div class="metric-label">{label}</div>
-            <div class="metric-value">{value}</div>
-            <div class="metric-note">{note}</div>
+        <div class="page-hero">
+          <div class="eyebrow">{section}</div>
+          <div class="page-title">{title}</div>
+          <div class="page-desc">{description}</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
 
-def section_header(
-    kicker: str,
-    title: str,
-    description: str
-):
+def section(title, subtitle=None):
 
     st.markdown(
-        f'<div class="section-kicker">{kicker}</div>',
+        f'<div class="section-label">{title}</div>',
         unsafe_allow_html=True,
     )
 
-    st.header(title)
+    if subtitle:
+
+        st.markdown(
+            f'<div class="small-muted">{subtitle}</div>',
+            unsafe_allow_html=True,
+        )
+
+
+def metric_card(label, value, caption=""):
 
     st.markdown(
-        f'<p class="muted">{description}</p>',
+        f"""
+        <div class="metric-card">
+          <div class="metric-label">{label}</div>
+          <div class="metric-value">{value}</div>
+          <div class="metric-caption">{caption}</div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
 
-def artifact_label(item: dict[str, Any]) -> str:
-
-    return (
-        f"{item['name']}  ·  "
-        f"{human_size(item['bytes'])}"
-    )
-
-
-# ============================================================================
-# ARTIFACT PICKER AND DISPLAY
-# ============================================================================
-
-def artifact_picker(
-    key: str,
-    keywords: list[str] | None = None
-):
-
-    if not files:
-
-        st.warning(
-            "No supported CSV or Parquet files were found "
-            "in the repository."
-        )
-
-        return None
-
-    options = files
-
-    if keywords:
-
-        matches = [
-            f for f in files
-            if any(
-                k.lower() in f["name"].lower()
-                for k in keywords
-            )
-        ]
-
-        if matches:
-            options = matches
-
-    selected = st.selectbox(
-        "Select an artifact",
-        options,
-        format_func=artifact_label,
-        key=key,
-    )
-
-    return selected
-
-
-def display_artifact(
-    item: dict[str, Any],
-    key_prefix: str,
-    allow_chart: bool = True
-):
-
-    df, note, total_rows = load_preview(
-        str(item["path"]),
-        item["extension"],
-        item["bytes"],
-    )
-
-    st.caption(
-        f"{item['relative']}  ·  "
-        f"{human_size(item['bytes'])}  ·  {note}"
-    )
-
-    if total_rows is not None:
-        st.caption(
-            f"Reported total rows: {total_rows:,}"
-        )
-
-    if df is None:
-
-        st.error(note)
-        return None
+def panel(title, body):
 
     st.markdown(
-        f"**Preview:** {len(df):,} rows × "
-        f"{len(df.columns):,} columns"
+        f'<div class="panel">'
+        f'<div class="panel-title">{title}</div>'
+        f'<div class="panel-copy">{body}</div>'
+        f'</div>',
+        unsafe_allow_html=True,
     )
 
-    if df.empty:
 
-        st.info("This artifact contains no preview rows.")
-        return df
+def show_df(df, height=360):
+
+    if df is None or df.empty:
+
+        st.info("No rows are available in this artifact.")
+        return
 
     st.dataframe(
         df,
         use_container_width=True,
+        height=height,
         hide_index=True,
     )
 
-    if allow_chart and len(df) >= 2:
 
-        with st.expander(
-            "Build a chart from this artifact"
-        ):
+def missing(message):
 
-            nums = numeric_columns(df)
-            cats = categorical_columns(df)
-
-            if nums:
-
-                chart_type = st.selectbox(
-                    "Chart type",
-                    ["Bar", "Line", "Scatter", "Histogram"],
-                    key=f"{key_prefix}_type",
-                )
-
-                x_default = (
-                    cats[0]
-                    if cats
-                    else nums[0]
-                )
-
-                x_options = list(df.columns)
-
-                x_col = st.selectbox(
-                    "X / category column",
-                    x_options,
-                    index=(
-                        x_options.index(x_default)
-                        if x_default in x_options
-                        else 0
-                    ),
-                    key=f"{key_prefix}_x",
-                )
-
-                y_col = None
-
-                if chart_type != "Histogram":
-
-                    y_col = st.selectbox(
-                        "Numeric Y column",
-                        nums,
-                        key=f"{key_prefix}_y",
-                    )
-
-                color_options = ["(none)"] + cats
-
-                color_col = st.selectbox(
-                    "Color grouping",
-                    color_options,
-                    key=f"{key_prefix}_color",
-                )
-
-                try:
-
-                    if chart_type == "Histogram":
-
-                        fig = px.histogram(
-                            df,
-                            x=x_col,
-                            color=(
-                                None
-                                if color_col == "(none)"
-                                else color_col
-                            ),
-                        )
-
-                    elif chart_type == "Bar":
-
-                        fig = px.bar(
-                            df,
-                            x=x_col,
-                            y=y_col,
-                            color=(
-                                None
-                                if color_col == "(none)"
-                                else color_col
-                            ),
-                        )
-
-                    elif chart_type == "Line":
-
-                        fig = px.line(
-                            df,
-                            x=x_col,
-                            y=y_col,
-                            color=(
-                                None
-                                if color_col == "(none)"
-                                else color_col
-                            ),
-                        )
-
-                    else:
-
-                        fig = px.scatter(
-                            df,
-                            x=x_col,
-                            y=y_col,
-                            color=(
-                                None
-                                if color_col == "(none)"
-                                else color_col
-                            ),
-                        )
-
-                    fig.update_layout(
-                        template="plotly_dark",
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                    )
-
-                    st.plotly_chart(
-                        fig,
-                        use_container_width=True,
-                    )
-
-                except Exception as exc:
-
-                    st.warning(
-                        "Chart could not be generated "
-                        f"from these columns: {exc}"
-                    )
-
-            else:
-
-                st.info(
-                    "No numeric columns were detected "
-                    "for charting. The table remains "
-                    "available for inspection."
-                )
-
-    return df
+    st.info(message)
 
 
-# ============================================================================
-# APP SHELL
-# ============================================================================
+# -----------------------------------------------------------------------------
+# 6. CHART THEME
+# -----------------------------------------------------------------------------
 
-files = discover_files()
+def plot_theme(fig, height=390):
 
-PAGE_COPY = {
+    fig.update_layout(
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(13,24,40,0.72)",
 
-    "Command Center": (
-        "RELIABILITY OPERATIONS / OVERVIEW",
-        "Understand failures.",
-        "Trace the evidence.",
-        "FAULTLINE AI is a research-oriented reliability "
-        "investigation platform combining telemetry inspection, "
-        "anomaly evidence, distributed trace forensics and "
-        "benchmark-driven root-cause evaluation."
-    ),
+        font=dict(
+            family="Inter",
+            color="#edf4ff",
+            size=12,
+        ),
 
-    "Incident Investigation": (
-        "INVESTIGATION / INCIDENT WORKSPACE",
-        "Investigate the incident.",
-        "Follow the evidence.",
-        "Explore incident-level artifacts and inspect the "
-        "records behind candidate root causes without "
-        "assuming a fixed dataset schema."
-    ),
+        colorway=[
+            "#56d8e8",
+            "#6b91ff",
+            "#ae91ff",
+            "#55d6a4",
+            "#f4c16b",
+            "#ff7188",
+            "#42b8d5",
+        ],
 
-    "Telemetry Intelligence": (
-        "OBSERVABILITY / SIGNAL ANALYSIS",
-        "Read the signals.",
-        "Question the anomalies.",
-        "Inspect metric, log and other telemetry artifacts "
-        "using their actual available columns."
-    ),
+        margin=dict(
+            l=25,
+            r=25,
+            t=65,
+            b=25,
+        ),
 
-    "Root Cause Analysis": (
-        "RCA / CANDIDATE EVIDENCE",
-        "Rank the candidates.",
-        "Keep the evidence visible.",
-        "Review available candidate-ranking and evidence "
-        "artifacts. The dashboard does not turn correlation "
-        "into causation."
-    ),
+        height=height,
 
-    "Trace Forensics": (
-        "DISTRIBUTED SYSTEMS / TRACE EVIDENCE",
-        "Follow the trace.",
-        "Understand the dependency.",
-        "Inspect span-level, operation-level, parent-child "
-        "and temporal trace artifacts when they are present."
-    ),
+        legend=dict(
+            bgcolor="rgba(16,26,42,0.90)",
+            bordercolor="#354b68",
+            borderwidth=1,
+            font=dict(
+                color="#edf4ff",
+                size=11,
+            ),
+        ),
 
-    "Benchmark & Research": (
-        "EVALUATION / RESEARCH WORKBENCH",
-        "Measure the method.",
-        "Report what the data says.",
-        "Review the reported exploratory benchmark and "
-        "the research questions that remain to be tested."
-    ),
+        title=dict(
+            font=dict(
+                color="#ffffff",
+                size=17,
+                family="Space Grotesk",
+            ),
+        ),
 
-    "System Architecture": (
-        "SYSTEM DESIGN / PIPELINE MAP",
-        "From telemetry to evidence.",
-        "From evidence to investigation.",
-        "A transparent view of the FAULTLINE AI research "
-        "workflow and its evaluation boundaries."
-    ),
+        xaxis=dict(
+            color="#dce8f8",
+            gridcolor="rgba(125,155,190,0.15)",
+            zerolinecolor="#354b68",
+            tickfont=dict(color="#dce8f8"),
+            title_font=dict(color="#edf4ff"),
+        ),
 
-    "Artifact Registry": (
-        "DATA GOVERNANCE / ARTIFACT INDEX",
-        "Every artifact matters.",
-        "Every schema is inspectable.",
-        "Discover available CSV and Parquet artifacts, "
-        "their sizes and their readable schemas."
-    ),
-}
+        yaxis=dict(
+            color="#dce8f8",
+            gridcolor="rgba(125,155,190,0.15)",
+            zerolinecolor="#354b68",
+            tickfont=dict(color="#dce8f8"),
+            title_font=dict(color="#edf4ff"),
+        ),
+
+        hoverlabel=dict(
+            bgcolor="#17283e",
+            bordercolor="#56d8e8",
+            font=dict(
+                color="#ffffff",
+                size=12,
+            ),
+        ),
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True,
+        config={
+            "displaylogo": False,
+            "responsive": True,
+        },
+    )
+
+
+def choose_service_column(df):
+
+    return find_col(
+        df,
+        [
+            "service",
+            "serviceName",
+            "service_name",
+            "ground_truth_service",
+        ],
+    )
+
+
+# -----------------------------------------------------------------------------
+# 7. DEPENDENCY GRAPH
+# -----------------------------------------------------------------------------
+
+def make_dependency_graph(edges):
+
+    if edges is None or edges.empty:
+        return None
+
+    source = find_col(
+        edges,
+        [
+            "source",
+            "parent",
+            "parent_service",
+            "source_service",
+            "caller",
+        ],
+    )
+
+    target = find_col(
+        edges,
+        [
+            "target",
+            "child",
+            "child_service",
+            "target_service",
+            "callee",
+        ],
+    )
+
+    weight = find_col(
+        edges,
+        [
+            "calls",
+            "call_count",
+            "count",
+            "weight",
+            "spans",
+        ],
+    )
+
+    if source is None or target is None:
+        return None
+
+    graph = edges[
+        [source, target] + ([weight] if weight else [])
+    ].copy()
+
+    graph.columns = (
+        ["source", "target"]
+        + (["weight"] if weight else [])
+    )
+
+    graph["source"] = graph["source"].astype(str)
+    graph["target"] = graph["target"].astype(str)
+
+    graph = graph[
+        (graph["source"] != "nan")
+        & (graph["target"] != "nan")
+    ]
+
+    graph = graph[
+        graph["source"] != graph["target"]
+    ]
+
+    if graph.empty:
+        return None
+
+    if "weight" not in graph:
+        graph["weight"] = 1
+
+    graph["weight"] = pd.to_numeric(
+        graph["weight"],
+        errors="coerce",
+    ).fillna(1)
+
+    nodes = sorted(
+        set(graph["source"]).union(graph["target"])
+    )
+
+    n = len(nodes)
+
+    positions = {
+        node: (
+            math.cos(2 * math.pi * i / max(n, 1)),
+            math.sin(2 * math.pi * i / max(n, 1)),
+        )
+        for i, node in enumerate(nodes)
+    }
+
+    edge_x, edge_y = [], []
+    annotations = []
+
+    for row in graph.itertuples(index=False):
+
+        src, dst = row[0], row[1]
+
+        x0, y0 = positions[src]
+        x1, y1 = positions[dst]
+
+        edge_x.extend([x0, x1, None])
+        edge_y.extend([y0, y1, None])
+
+        annotations.append(
+            dict(
+                x=x1,
+                y=y1,
+                ax=x0,
+                ay=y0,
+                xref="x",
+                yref="y",
+                axref="x",
+                ayref="y",
+                showarrow=True,
+                arrowhead=3,
+                arrowsize=1.1,
+                arrowwidth=1.1,
+                arrowcolor="#7a9abb",
+            )
+        )
+
+    node_x = [
+        positions[node][0]
+        for node in nodes
+    ]
+
+    node_y = [
+        positions[node][1]
+        for node in nodes
+    ]
+
+    degree = {
+        node: 0
+        for node in nodes
+    }
+
+    for row in graph.itertuples(index=False):
+
+        degree[row[0]] += 1
+        degree[row[1]] += 1
+
+    node_trace = go.Scatter(
+        x=node_x,
+        y=node_y,
+        mode="markers+text",
+        text=nodes,
+        textposition="bottom center",
+
+        textfont=dict(
+            color="#ffffff",
+            size=11,
+        ),
+
+        marker=dict(
+            size=[
+                18 + min(degree[node] * 2, 20)
+                for node in nodes
+            ],
+
+            color=[
+                degree[node]
+                for node in nodes
+            ],
+
+            colorscale=[
+                [0, "#45617f"],
+                [0.5, "#477fc0"],
+                [1, "#56d8e8"],
+            ],
+
+            showscale=True,
+
+            colorbar=dict(
+                title="Degree",
+                tickfont=dict(color="#ffffff"),
+                title_font=dict(color="#ffffff"),
+            ),
+
+            line=dict(
+                width=1.5,
+                color="#d8f7ff",
+            ),
+        ),
+
+        hovertemplate="%{text}<extra>Service</extra>",
+    )
+
+    edge_trace = go.Scatter(
+        x=edge_x,
+        y=edge_y,
+        mode="lines",
+
+        line=dict(
+            width=1.6,
+            color="#6485aa",
+        ),
+
+        hoverinfo="skip",
+    )
+
+    fig = go.Figure([
+        edge_trace,
+        node_trace,
+    ])
+
+    fig.update_layout(
+        annotations=annotations,
+        xaxis=dict(visible=False),
+        yaxis=dict(visible=False),
+        showlegend=False,
+        height=560,
+        title="Observed service-to-service trace dependencies",
+    )
+
+    return fig, graph
+
+
+# -----------------------------------------------------------------------------
+# 8. SIDEBAR / DATA STATUS
+# -----------------------------------------------------------------------------
+
+available = []
+missing_artifacts = []
+
+for key, filename in ARTIFACTS.items():
+
+    path = DATA_DIR / filename
+
+    if path.exists():
+
+        available.append(
+            (
+                key,
+                filename,
+                path.stat().st_size,
+            )
+        )
+
+    else:
+
+        missing_artifacts.append(
+            (key, filename)
+        )
 
 
 with st.sidebar:
 
     st.markdown(
-        "<div class='eyebrow'>FRONTIER//26 · RESEARCH SYSTEM</div>",
+        """
+        <div style="padding:12px 0 18px">
+          <div class="eyebrow">FRONTIER//26</div>
+          <div style="
+              font:700 27px 'Space Grotesk';
+              margin-top:5px;
+              color:#ffffff
+          ">
+            FAULTLINE<span style="color:#56d8e8">.AI</span>
+          </div>
+          <div style="
+              font-size:10px;
+              letter-spacing:1px;
+              color:#b6c9e0
+          ">
+            RELIABILITY INTELLIGENCE
+          </div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
-    st.markdown(
-        "<h2 style='margin:0;font-size:25px'>"
-        "◈ FAULTLINE "
-        "<span style='color:#55d6e8'>AI</span>"
-        "</h2>",
-        unsafe_allow_html=True,
-    )
-
-    st.caption("SOFTWARE RELIABILITY INTELLIGENCE")
-
-    st.divider()
+    st.markdown("---")
 
     page = st.radio(
         "NAVIGATION",
@@ -929,1092 +1077,1707 @@ with st.sidebar:
             "System Architecture",
             "Artifact Registry",
         ],
-        label_visibility="collapsed",
+        label_visibility="visible",
     )
 
-    st.divider()
-
-    st.markdown("**DATA ENVIRONMENT**")
+    st.markdown("---")
 
     st.markdown(
-        f"<span class='tag'>{len(files)} ARTIFACTS DISCOVERED</span>",
+        f'<span class="status-chip">'
+        f'{len(available)} ARTIFACTS FOUND'
+        f'</span>',
         unsafe_allow_html=True,
     )
 
+    st.caption(f"Data source: {DATA_DIR}")
+
+    if st.button(
+        "Refresh data cache",
+        use_container_width=True,
+    ):
+
+        st.cache_data.clear()
+        st.rerun()
+
     st.caption(
-        "Discovery is automatic. Individual files "
-        "are read only when selected."
+        "Research build • Evidence-first • Human approval required"
     )
 
-    with st.expander("Detected search locations"):
 
-        for root in candidate_roots():
-            st.code(str(root), language=None)
-
-        if not candidate_roots():
-            st.write("No standard data folder found.")
-
-
-kicker, headline1, headline2, description = PAGE_COPY[page]
-
-st.markdown(
-    f"""
-    <div class="hero">
-        <div class="eyebrow">{kicker}</div>
-        <h1>
-            {headline1}<br>
-            <span style="color:#55d6e8">
-                {headline2}
-            </span>
-        </h1>
-        <p>{description}</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-
-# ============================================================================
-# PAGE 1 — COMMAND CENTER
-# ============================================================================
+# -----------------------------------------------------------------------------
+# 9. COMMAND CENTER
+# -----------------------------------------------------------------------------
 
 if page == "Command Center":
 
     st.markdown(
-        "<div class='section-kicker'>LIVE DATA INVENTORY</div>",
-        unsafe_allow_html=True,
-    )
+        """
+        <div class="hero">
+          <div class="hero-kicker">
+            AUTONOMOUS SOFTWARE RELIABILITY ENGINEERING
+          </div>
 
-    cols = st.columns(4)
+          <div class="hero-title">
+            Understand failures.<br>
+            Trace the evidence.
+          </div>
 
-    with cols[0]:
-        show_metric(
-            "Discovered artifacts",
-            f"{len(files):,}",
-            "CSV + Parquet",
-        )
+          <div class="hero-desc">
+            A research-oriented incident investigation workspace
+            combining metric, log and trace analysis with
+            service-dependency evidence and multi-incident
+            benchmark evaluation.
+          </div>
 
-    with cols[1]:
-        show_metric(
-            "Benchmark incidents",
-            "90",
-            "RE2-OB · reported dataset context",
-        )
-
-    with cols[2]:
-        show_metric(
-            "Services",
-            "7",
-            "Reported trace audit coverage",
-        )
-
-    with cols[3]:
-        show_metric(
-            "Trace operations",
-            "25",
-            "Reported operation audit coverage",
-        )
-
-    st.markdown(
-        "<div class='section-kicker'>RESEARCH SIGNAL</div>",
-        unsafe_allow_html=True,
-    )
-
-    left, right = st.columns([1.25, 1])
-
-    with left:
-
-        st.subheader("Exploratory RCA comparison")
-
-        plot_df = EXPLORATORY_RESULTS.melt(
-            id_vars="Configuration",
-            value_vars=[
-                "Top-1 accuracy",
-                "Top-3 accuracy",
-            ],
-            var_name="Metric",
-            value_name="Percent",
-        )
-
-        fig = px.bar(
-            plot_df,
-            x="Configuration",
-            y="Percent",
-            color="Metric",
-            barmode="group",
-            text_auto=".2f",
-        )
-
-        fig.update_layout(
-            template="plotly_dark",
-            paper_bgcolor="rgba(0,0,0,0)",
-            plot_bgcolor="rgba(0,0,0,0)",
-            margin=dict(l=10, r=10, t=20, b=10),
-            legend_title_text="",
-            yaxis_title="Percent",
-            xaxis_title="",
-        )
-
-        st.plotly_chart(
-            fig,
-            use_container_width=True,
-        )
-
-    with right:
-
-        st.subheader("Important interpretation")
-
-        st.markdown("""
-        <div class="info-panel">
-            <span class="tag">EXPLORATORY RESULT</span>
-            <p>
-                <b>Metrics-only performed better</b>
-                than the reported metrics + logs and
-                all-channel configurations on the supplied
-                ranking metrics.
-            </p>
-            <p>
-                This is not evidence that telemetry fusion
-                is universally harmful. It is a result from
-                the current exploratory evaluation and
-                requires grouped validation and further
-                diagnosis.
-            </p>
+          <div style="margin-top:17px">
+            <span class="status-chip">
+              RESEARCH PIPELINE • ARTIFACT MODE
+            </span>
+          </div>
         </div>
-        """, unsafe_allow_html=True)
-
-    st.markdown(
-        "<div class='section-kicker'>CURRENT RESEARCH CAVEATS</div>",
+        """,
         unsafe_allow_html=True,
+    )
+
+    benchmark = get_data("benchmark_results")
+    metric_events = get_data("metric_events")
+    trace_events = get_data("trace_events")
+    log_templates = get_data("log_templates")
+
+    fusion = first_data(
+        "multi_signal_ranking",
+        "fusion_ranking",
+        "operation_trace_ranking",
+    )
+
+    section(
+        "SYSTEM SNAPSHOT",
+        "Counts are derived from available CSV artifacts.",
+    )
+
+    c1, c2, c3, c4 = st.columns(4)
+
+    with c1:
+
+        count = (
+            benchmark["case"].nunique()
+            if benchmark is not None
+            and "case" in benchmark
+            else 0
+        )
+
+        metric_card(
+            "BENCHMARK INCIDENTS",
+            fmt(count, 0) if count else "—",
+            "Unique cases in benchmark results",
+        )
+
+    with c2:
+
+        metric_card(
+            "METRIC EVENTS",
+            fmt(len(metric_events), 0)
+            if metric_events is not None
+            else "—",
+            "Rows in master metric event file",
+        )
+
+    with c3:
+
+        metric_card(
+            "TRACE EVENTS",
+            fmt(len(trace_events), 0)
+            if trace_events is not None
+            else "—",
+            "Rows in master trace event file",
+        )
+
+    with c4:
+
+        metric_card(
+            "LOG TEMPLATES",
+            fmt(len(log_templates), 0)
+            if log_templates is not None
+            else "—",
+            "Rows in normalized template inventory",
+        )
+
+    section(
+        "BENCHMARK PERFORMANCE",
+        "The full multi-channel configuration is reported as an exploratory benchmark result.",
+    )
+
+    summary = get_data("benchmark_summary")
+
+    if summary is not None and not summary.empty:
+
+        show_df(summary, 220)
+
+        cfg = find_col(
+            summary,
+            ["configuration", "config"],
+        )
+
+        top1 = find_col(
+            summary,
+            [
+                "top1_accuracy",
+                "top1_rate",
+                "top1",
+            ],
+        )
+
+        top3 = find_col(
+            summary,
+            [
+                "top3_accuracy",
+                "top3_rate",
+                "top3",
+            ],
+        )
+
+        if cfg and (top1 or top3):
+
+            chart = summary.copy()
+
+            melt_cols = [
+                col
+                for col in [top1, top3]
+                if col is not None
+            ]
+
+            for col in melt_cols:
+
+                chart[col] = pd.to_numeric(
+                    chart[col],
+                    errors="coerce",
+                )
+
+            chart_long = chart.melt(
+                id_vars=[cfg],
+                value_vars=melt_cols,
+                var_name="metric",
+                value_name="score",
+            )
+
+            chart_long = chart_long.dropna(
+                subset=["score"]
+            )
+
+            # Normalize percentage values only when stored as 0-100.
+            # Values already stored between 0 and 1 remain unchanged.
+            if (
+                not chart_long.empty
+                and chart_long["score"].max() > 1
+                and chart_long["score"].max() <= 100
+            ):
+
+                chart_long["score"] = (
+                    chart_long["score"] / 100
+                )
+
+            fig = px.bar(
+                chart_long,
+                x=cfg,
+                y="score",
+                color="metric",
+                barmode="group",
+                title="Top-1 and Top-3 accuracy by configuration",
+                text_auto=".2f",
+            )
+
+            fig.update_yaxes(
+                tickformat=".0%"
+            )
+
+            plot_theme(fig, 350)
+
+    else:
+
+        missing(
+            "Benchmark summary file is not available."
+        )
+
+    section(
+        "CURRENT EVIDENCE RANKING",
+        "Exploratory score ordering only; scores are not calibrated probabilities.",
+    )
+
+    if fusion is not None:
+
+        service = choose_service_column(fusion)
+
+        score = find_col(
+            fusion,
+            [
+                "fusion_score",
+                "combined_score",
+                "score",
+                "rank_score",
+                "operation_normalized_score",
+            ],
+        )
+
+        if service and score:
+
+            view = fusion.copy()
+
+            view[score] = pd.to_numeric(
+                view[score],
+                errors="coerce",
+            )
+
+            view = (
+                view
+                .dropna(subset=[score])
+                .sort_values(score, ascending=False)
+                .head(12)
+            )
+
+            fig = px.bar(
+                view,
+                x=score,
+                y=service,
+                orientation="h",
+                title="Highest available service evidence scores",
+                color=score,
+                color_continuous_scale=[
+                    "#263e68",
+                    "#477fc0",
+                    "#56d8e8",
+                ],
+            )
+
+            fig.update_layout(
+                yaxis=dict(autorange="reversed")
+            )
+
+            plot_theme(fig, 390)
+
+        else:
+
+            show_df(fusion.head(15))
+
+    else:
+
+        missing("No ranking artifact was found.")
+
+    a, b = st.columns(2)
+
+    with a:
+
+        panel(
+            "Evidence-first analysis",
+            "Deterministic telemetry processing is treated as the evidence layer. Statistical anomalies and service relationships are investigative signals, not proof of causation.",
+        )
+
+    with b:
+
+        panel(
+            "Safe remediation philosophy",
+            "This research dashboard does not execute production changes. Proposed remediation requires isolated validation and explicit human approval.",
+        )
+
+
+# -----------------------------------------------------------------------------
+# 10. INCIDENT INVESTIGATION
+# -----------------------------------------------------------------------------
+
+elif page == "Incident Investigation":
+
+    page_header(
+        "Incident Investigation",
+        "Inspect benchmark incidents, compare ranking configurations and review the limits of the available evidence.",
+        "CASE-LEVEL FORENSICS",
+    )
+
+    results = get_data("benchmark_results")
+
+    if results is None or results.empty:
+
+        missing(
+            "Benchmark incident-level results are unavailable."
+        )
+
+    else:
+
+        case_col = find_col(
+            results,
+            ["case", "case_id"],
+        )
+
+        config_col = find_col(
+            results,
+            ["configuration", "config"],
+        )
+
+        gt_col = find_col(
+            results,
+            [
+                "ground_truth_service",
+                "ground_truth",
+            ],
+        )
+
+        rank_col = find_col(
+            results,
+            [
+                "ground_truth_rank",
+                "gt_rank",
+            ],
+        )
+
+        if not case_col:
+
+            show_df(results)
+
+        else:
+
+            cases = sorted(
+                results[case_col]
+                .dropna()
+                .astype(str)
+                .unique()
+            )
+
+            # FIX: Protect against empty or invalid incident IDs.
+            if not cases:
+
+                st.warning(
+                    "No valid incident IDs found in benchmark results."
+                )
+                st.stop()
+
+            selected_case = st.selectbox(
+                "Select benchmark incident",
+                cases,
+            )
+
+            incident = results[
+                results[case_col].astype(str)
+                == selected_case
+            ].copy()
+
+            if config_col:
+
+                incident = incident.sort_values(
+                    config_col
+                )
+
+            st.markdown(
+                f"### `{selected_case}`"
+            )
+
+            if gt_col and not incident.empty:
+
+                st.markdown(
+                    f"**Ground-truth service:** `{incident[gt_col].iloc[0]}`"
+                )
+
+            if rank_col:
+
+                rank_values = pd.to_numeric(
+                    incident[rank_col],
+                    errors="coerce",
+                )
+
+                best = (
+                    rank_values.min()
+                    if rank_values.notna().any()
+                    else np.nan
+                )
+
+                worst = (
+                    rank_values.max()
+                    if rank_values.notna().any()
+                    else np.nan
+                )
+
+                c1, c2, c3 = st.columns(3)
+
+                with c1:
+
+                    metric_card(
+                        "BEST GT RANK",
+                        fmt(best, 0),
+                        "Across available configurations",
+                    )
+
+                with c2:
+
+                    metric_card(
+                        "WORST GT RANK",
+                        fmt(worst, 0),
+                        "Across available configurations",
+                    )
+
+                with c3:
+
+                    evaluated_col = find_col(
+                        incident,
+                        ["evaluated"],
+                    )
+
+                    evaluated = (
+                        int(
+                            incident[evaluated_col]
+                            .fillna(False)
+                            .astype(bool)
+                            .sum()
+                        )
+                        if evaluated_col
+                        else len(incident)
+                    )
+
+                    metric_card(
+                        "CONFIGURATION ROWS",
+                        fmt(len(incident), 0),
+                        f"{evaluated} evaluated rows",
+                    )
+
+            if config_col and rank_col:
+
+                plot = incident.copy()
+
+                plot[rank_col] = pd.to_numeric(
+                    plot[rank_col],
+                    errors="coerce",
+                )
+
+                fig = px.bar(
+                    plot,
+                    x=config_col,
+                    y=rank_col,
+                    color=config_col,
+                    title="Ground-truth service rank by configuration",
+                )
+
+                fig.update_yaxes(
+                    autorange="reversed",
+                    dtick=1,
+                )
+
+                plot_theme(fig, 330)
+
+            section("INCIDENT RESULT TABLE")
+
+            show_df(incident, 300)
+
+            section("AVAILABLE TELEMETRY EVIDENCE")
+
+            tabs = st.tabs([
+                "Metric evidence",
+                "Log evidence",
+                "Trace evidence",
+                "Dependency evidence",
+            ])
+
+            with tabs[0]:
+
+                data = get_data("metric_events")
+
+                if data is not None:
+
+                    st.caption(
+                        "This is the available metric event artifact. It is not automatically filtered by incident ID because its schema may not contain a matching incident identifier."
+                    )
+
+                    show_df(data.head(150))
+
+                else:
+
+                    missing(
+                        "Metric event artifact unavailable."
+                    )
+
+            with tabs[1]:
+
+                data = get_data("log_templates")
+
+                if data is not None:
+                    show_df(data.head(150))
+                else:
+                    missing(
+                        "Log template artifact unavailable."
+                    )
+
+            with tabs[2]:
+
+                data = get_data("trace_events")
+
+                if data is not None:
+                    show_df(data.head(150))
+                else:
+                    missing(
+                        "Trace event artifact unavailable."
+                    )
+
+            with tabs[3]:
+
+                data = first_data(
+                    "trace_dependencies",
+                    "dependency_edges",
+                )
+
+                if data is not None:
+                    show_df(data)
+                else:
+                    missing(
+                        "Dependency edge artifact unavailable."
+                    )
+
+            st.warning(
+                "Important: the incident-level benchmark file contains ranking outcomes. It does not contain the full per-incident metric/log/trace evidence for all 90 benchmark cases. Do not interpret a rank as causal proof."
+            )
+
+
+# -----------------------------------------------------------------------------
+# 11. TELEMETRY INTELLIGENCE
+# -----------------------------------------------------------------------------
+
+elif page == "Telemetry Intelligence":
+
+    page_header(
+        "Telemetry Intelligence",
+        "Explore the three observability channels, their anomaly summaries and service-level coverage.",
+        "MULTI-SIGNAL OBSERVABILITY",
+    )
+
+    tabs = st.tabs([
+        "Metrics",
+        "Logs",
+        "Multi-signal fusion",
+        "Coverage",
+    ])
+
+    with tabs[0]:
+
+        section("METRIC ANOMALY ANALYSIS")
+
+        summary = first_data(
+            "metric_summary",
+            "metric_ranking",
+            "metric_calibrated_summary",
+        )
+
+        events = get_data("metric_events")
+
+        if summary is not None:
+
+            show_df(summary, 350)
+
+            service = choose_service_column(summary)
+
+            count_col = find_col(
+                summary,
+                [
+                    "total_anomalies",
+                    "anomalies",
+                    "anomaly_count",
+                    "metric_anomalies",
+                ],
+            )
+
+            if service and count_col:
+
+                fig = px.bar(
+                    summary,
+                    x=service,
+                    y=count_col,
+                    title="Metric anomaly events by service",
+                    color=count_col,
+                    color_continuous_scale=[
+                        "#263e68",
+                        "#477fc0",
+                        "#56d8e8",
+                    ],
+                )
+
+                plot_theme(fig, 350)
+
+        elif events is not None:
+
+            show_df(events.head(500))
+
+        else:
+
+            missing(
+                "No metric summary or event artifact is available."
+            )
+
+        if events is not None:
+
+            with st.expander(
+                "Inspect metric anomaly event rows"
+            ):
+
+                show_df(events.head(500), 420)
+
+    with tabs[1]:
+
+        section(
+            "LOG TEMPLATE AND TEMPORAL ANALYSIS"
+        )
+
+        summary = first_data(
+            "log_temporal_summary",
+            "log_template_summary",
+        )
+
+        windows = get_data("log_windows")
+        templates = get_data("log_templates")
+
+        if summary is not None:
+            show_df(summary, 300)
+
+        if windows is not None:
+
+            st.markdown(
+                "#### Temporal log windows"
+            )
+
+            show_df(windows.tail(300), 360)
+
+        if templates is not None:
+
+            with st.expander(
+                "Normalized log template inventory"
+            ):
+
+                show_df(templates.head(500), 420)
+
+        if all(
+            x is None
+            for x in [summary, windows, templates]
+        ):
+
+            missing(
+                "No log analysis artifacts are available."
+            )
+
+    with tabs[2]:
+
+        section(
+            "MULTI-SIGNAL SERVICE RANKING"
+        )
+
+        fusion = first_data(
+            "multi_signal_ranking",
+            "fusion_ranking",
+            "fusion_evidence",
+        )
+
+        if fusion is None:
+
+            missing(
+                "Multi-signal ranking artifact is unavailable."
+            )
+
+        else:
+
+            show_df(fusion, 350)
+
+            service = choose_service_column(fusion)
+
+            score_cols = [
+                c
+                for c in fusion.columns
+                if any(
+                    k in c.lower()
+                    for k in [
+                        "metric",
+                        "log",
+                        "trace",
+                        "fusion",
+                        "score",
+                    ]
+                )
+                and pd.api.types.is_numeric_dtype(
+                    fusion[c]
+                )
+            ]
+
+            if service and score_cols:
+
+                selected_score = st.selectbox(
+                    "Score column",
+                    score_cols,
+                )
+
+                chart = fusion.copy()
+
+                chart[selected_score] = pd.to_numeric(
+                    chart[selected_score],
+                    errors="coerce",
+                )
+
+                chart = (
+                    chart
+                    .dropna(subset=[selected_score])
+                    .sort_values(
+                        selected_score,
+                        ascending=False,
+                    )
+                )
+
+                fig = px.bar(
+                    chart,
+                    x=service,
+                    y=selected_score,
+                    title=f"{selected_score} by service",
+                    color=selected_score,
+                    color_continuous_scale=[
+                        "#263e68",
+                        "#477fc0",
+                        "#56d8e8",
+                    ],
+                )
+
+                plot_theme(fig, 350)
+
+            st.caption(
+                "The current multi-signal score is exploratory. It is not a calibrated probability."
+            )
+
+    with tabs[3]:
+
+        section(
+            "SERVICE-LEVEL CHANNEL COVERAGE"
+        )
+
+        metric = get_data("metric_summary")
+        log = get_data("log_template_summary")
+        trace = get_data("trace_summary")
+
+        service_sets = {}
+
+        for name, frame in [
+            ("Metrics", metric),
+            ("Logs", log),
+            ("Traces", trace),
+        ]:
+
+            col = choose_service_column(frame)
+
+            service_sets[name] = (
+                set(
+                    frame[col]
+                    .dropna()
+                    .astype(str)
+                )
+                if frame is not None and col
+                else set()
+            )
+
+        all_services = sorted(
+            set().union(*service_sets.values())
+        )
+
+        if not all_services:
+
+            missing(
+                "Service-level summary artifacts are unavailable."
+            )
+
+        else:
+
+            rows = []
+
+            for service in all_services:
+
+                rows.append(
+                    {
+                        "service": service,
+
+                        "metrics": (
+                            "Present"
+                            if service in service_sets["Metrics"]
+                            else "Missing"
+                        ),
+
+                        "logs": (
+                            "Present"
+                            if service in service_sets["Logs"]
+                            else "Missing"
+                        ),
+
+                        "traces": (
+                            "Present"
+                            if service in service_sets["Traces"]
+                            else "Missing"
+                        ),
+
+                        "channel_count": sum(
+                            service in s
+                            for s in service_sets.values()
+                        ),
+                    }
+                )
+
+            coverage = pd.DataFrame(rows)
+
+            show_df(coverage, 420)
+
+            st.caption(
+                "Service labels are matched literally. Similar names such as frontend and frontendservice are not automatically merged."
+            )
+
+
+# -----------------------------------------------------------------------------
+# 12. ROOT CAUSE ANALYSIS
+# -----------------------------------------------------------------------------
+
+elif page == "Root Cause Analysis":
+
+    page_header(
+        "Root Cause Analysis",
+        "Compare candidate rankings, inspect graph evidence and read evidence-grounded explanations without overstating causality.",
+        "EVIDENCE FUSION & DIAGNOSIS",
+    )
+
+    tabs = st.tabs([
+        "Candidate ranking",
+        "Evidence fusion",
+        "Dependency network",
+        "Explanations",
+    ])
+
+    with tabs[0]:
+
+        ranking = first_data(
+            "graph_ranking",
+            "fusion_ranking",
+            "root_cause_ranking",
+            "multi_signal_ranking",
+        )
+
+        if ranking is None:
+
+            missing(
+                "No root-cause ranking artifact is available."
+            )
+
+        else:
+
+            show_df(ranking, 380)
+
+            service = choose_service_column(ranking)
+
+            score = find_col(
+                ranking,
+                [
+                    "fusion_score",
+                    "combined_score",
+                    "score",
+                    "rank_score",
+                    "operation_normalized_score",
+                ],
+            )
+
+            if service and score:
+
+                chart = ranking.copy()
+
+                chart[score] = pd.to_numeric(
+                    chart[score],
+                    errors="coerce",
+                )
+
+                chart = (
+                    chart
+                    .dropna(subset=[score])
+                    .sort_values(
+                        score,
+                        ascending=False,
+                    )
+                    .head(15)
+                )
+
+                fig = px.bar(
+                    chart,
+                    x=score,
+                    y=service,
+                    orientation="h",
+                    title="Candidate service ranking",
+                    color=score,
+                    color_continuous_scale=[
+                        "#263e68",
+                        "#477fc0",
+                        "#56d8e8",
+                    ],
+                )
+
+                fig.update_layout(
+                    yaxis=dict(autorange="reversed")
+                )
+
+                plot_theme(fig, 400)
+
+            st.warning(
+                "A ranking is a prioritization of evidence, not a causal conclusion. Confirm with incident context and controlled experiments."
+            )
+
+    with tabs[1]:
+
+        fusion = get_data("fusion_evidence")
+
+        if fusion is not None:
+            show_df(fusion, 420)
+        else:
+            missing(
+                "Three-channel fusion evidence is unavailable."
+            )
+
+        ablation = get_data("ablation_results")
+
+        if ablation is not None:
+
+            section("ABLATION OUTPUT")
+            show_df(ablation, 300)
+
+    with tabs[2]:
+
+        edges = first_data(
+            "trace_dependencies",
+            "dependency_edges",
+        )
+
+        if edges is None:
+
+            missing(
+                "No dependency edge artifact is available."
+            )
+
+        else:
+
+            built = make_dependency_graph(edges)
+
+            if built is None:
+
+                st.warning(
+                    "The dependency file was found, but recognizable source and target columns were not detected."
+                )
+
+                show_df(edges)
+
+            else:
+
+                fig, normalized_edges = built
+
+                plot_theme(fig, 570)
+
+                st.markdown(
+                    "#### Observed dependency edges"
+                )
+
+                show_df(
+                    normalized_edges.sort_values(
+                        "weight",
+                        ascending=False,
+                    ),
+                    300,
+                )
+
+                st.caption(
+                    "Edges represent observed parent-child service relationships in the trace data; they do not establish fault propagation or causation."
+                )
+
+    with tabs[3]:
+
+        explanations = get_data(
+            "root_cause_explanations"
+        )
+
+        # FIX: Also handle an existing but empty explanations CSV.
+        if explanations is None or explanations.empty:
+
+            missing(
+                "Root-cause explanation artifact is unavailable or contains no rows."
+            )
+
+        else:
+
+            show_df(explanations, 420)
+
+            text_cols = [
+                c
+                for c in explanations.columns
+                if explanations[c].dtype == "object"
+            ]
+
+            if text_cols:
+
+                chosen = st.selectbox(
+                    "Text field to inspect",
+                    text_cols,
+                )
+
+                idx = st.number_input(
+                    "Row number",
+                    min_value=0,
+                    max_value=len(explanations) - 1,
+                    value=0,
+                    step=1,
+                )
+
+                st.markdown(
+                    "#### Selected explanation"
+                )
+
+                st.write(
+                    str(
+                        explanations.iloc[int(idx)][chosen]
+                    )
+                )
+
+
+# -----------------------------------------------------------------------------
+# 13. TRACE FORENSICS
+# -----------------------------------------------------------------------------
+
+elif page == "Trace Forensics":
+
+    page_header(
+        "Trace Forensics",
+        "Inspect operation-normalized trace behavior, parent-child evidence and temporal trace summaries.",
+        "DISTRIBUTED TRACE ANALYSIS",
+    )
+
+    tabs = st.tabs([
+        "Trace summary",
+        "Operation analysis",
+        "Parent-child evidence",
+        "Temporal analysis",
+    ])
+
+    with tabs[0]:
+
+        summary = get_data("trace_summary")
+        events = get_data("trace_events")
+
+        if summary is not None:
+
+            show_df(summary, 360)
+
+            service = choose_service_column(summary)
+
+            duration = find_col(
+                summary,
+                [
+                    "median_duration",
+                    "mean_duration",
+                    "p95_duration",
+                    "mean",
+                ],
+            )
+
+            if service and duration:
+
+                fig = px.bar(
+                    summary,
+                    x=service,
+                    y=duration,
+                    title=f"{duration} by service",
+                    color=duration,
+                    color_continuous_scale=[
+                        "#263e68",
+                        "#477fc0",
+                        "#56d8e8",
+                    ],
+                )
+
+                plot_theme(fig, 350)
+
+        else:
+
+            missing(
+                "Trace summary artifact unavailable."
+            )
+
+        if events is not None:
+
+            with st.expander(
+                "Inspect trace anomaly rows"
+            ):
+
+                show_df(events.head(500), 420)
+
+    with tabs[1]:
+
+        audit = get_data("operation_trace_audit")
+        ranking = get_data("operation_trace_ranking")
+
+        if ranking is not None:
+
+            section(
+                "OPERATION-NORMALIZED SERVICE RANKING"
+            )
+
+            show_df(ranking, 350)
+
+        if audit is not None:
+
+            section(
+                "OPERATION-LEVEL TRACE AUDIT"
+            )
+
+            show_df(audit, 420)
+
+        if audit is None and ranking is None:
+
+            missing(
+                "Operation-normalized trace artifacts unavailable."
+            )
+
+        st.caption(
+            "The 99th-percentile operation threshold makes anomaly rates similar by construction. Do not interpret the resulting rank as a validated RCA score."
+        )
+
+    with tabs[2]:
+
+        parent_child = get_data(
+            "parent_child_evidence"
+        )
+
+        dependencies = get_data(
+            "trace_dependencies"
+        )
+
+        if parent_child is not None:
+
+            show_df(parent_child, 400)
+
+        elif dependencies is not None:
+
+            show_df(dependencies, 350)
+
+        else:
+
+            missing(
+                "Parent-child trace evidence is unavailable."
+            )
+
+    with tabs[3]:
+
+        temporal_summary = get_data(
+            "temporal_trace_summary"
+        )
+
+        temporal_windows = get_data(
+            "temporal_trace_windows"
+        )
+
+        if temporal_summary is not None:
+            show_df(temporal_summary, 320)
+
+        if temporal_windows is not None:
+
+            section(
+                "TRACE TEMPORAL WINDOWS"
+            )
+
+            show_df(temporal_windows, 420)
+
+        if (
+            temporal_summary is None
+            and temporal_windows is None
+        ):
+
+            missing(
+                "Temporal trace artifacts unavailable."
+            )
+
+
+# -----------------------------------------------------------------------------
+# 14. BENCHMARK & RESEARCH
+# -----------------------------------------------------------------------------
+
+elif page == "Benchmark & Research":
+
+    page_header(
+        "Benchmark & Research",
+        "Review multi-incident evaluation, configuration comparisons, fault-type patterns and experimental limitations.",
+        "RESEARCH EVALUATION",
+    )
+
+    summary = get_data("benchmark_summary")
+    results = get_data("benchmark_results")
+    coverage = get_data("benchmark_coverage")
+    ablation = get_data("ablation_results")
+
+    if summary is not None and not summary.empty:
+
+        section("BENCHMARK SUMMARY")
+
+        show_df(summary, 260)
+
+        cfg = find_col(
+            summary,
+            ["configuration", "config"],
+        )
+
+        # FIX: Recognize alternate Top-1 and Top-3 column names.
+        metric_cols = [
+            c
+            for c in [
+                "top1_accuracy",
+                "top1_rate",
+                "top1",
+                "top3_accuracy",
+                "top3_rate",
+                "top3",
+                "mean_reciprocal_rank",
+            ]
+            if c in summary.columns
+        ]
+
+        if cfg and metric_cols:
+
+            long = summary.melt(
+                id_vars=[cfg],
+                value_vars=metric_cols,
+                var_name="metric",
+                value_name="score",
+            )
+
+            long["score"] = pd.to_numeric(
+                long["score"],
+                errors="coerce",
+            )
+
+            long = long.dropna(
+                subset=["score"]
+            )
+
+            # Normalize percentage-valued Top-1 / Top-3 scores.
+            percentage_metrics = [
+                "top1_accuracy",
+                "top1_rate",
+                "top1",
+                "top3_accuracy",
+                "top3_rate",
+                "top3",
+            ]
+
+            mask = long["metric"].isin(
+                percentage_metrics
+            )
+
+            if (
+                mask.any()
+                and long.loc[mask, "score"].max() > 1
+                and long.loc[mask, "score"].max() <= 100
+            ):
+
+                long.loc[mask, "score"] = (
+                    long.loc[mask, "score"] / 100
+                )
+
+            fig = px.bar(
+                long,
+                x=cfg,
+                y="score",
+                color="metric",
+                barmode="group",
+                title="Benchmark metrics by configuration",
+                text_auto=".2f",
+            )
+
+            fig.update_yaxes(
+                tickformat=".0%"
+            )
+
+            plot_theme(fig, 380)
+
+    else:
+
+        missing(
+            "Benchmark summary artifact unavailable."
+        )
+
+    if results is not None and not results.empty:
+
+        section(
+            "FILTERED INCIDENT-LEVEL RESULTS"
+        )
+
+        config_col = find_col(
+            results,
+            ["configuration", "config"],
+        )
+
+        service_col = find_col(
+            results,
+            [
+                "ground_truth_service",
+                "ground_truth",
+            ],
+        )
+
+        filtered = results.copy()
+
+        filters = st.columns(2)
+
+        with filters[0]:
+
+            if config_col:
+
+                selected_configs = st.multiselect(
+                    "Configurations",
+                    sorted(
+                        filtered[config_col]
+                        .dropna()
+                        .astype(str)
+                        .unique()
+                    ),
+                    default=sorted(
+                        filtered[config_col]
+                        .dropna()
+                        .astype(str)
+                        .unique()
+                    ),
+                )
+
+                filtered = filtered[
+                    filtered[config_col]
+                    .astype(str)
+                    .isin(selected_configs)
+                ]
+
+        with filters[1]:
+
+            if service_col:
+
+                selected_services = st.multiselect(
+                    "Ground-truth services",
+                    sorted(
+                        filtered[service_col]
+                        .dropna()
+                        .astype(str)
+                        .unique()
+                    ),
+                )
+
+                if selected_services:
+
+                    filtered = filtered[
+                        filtered[service_col]
+                        .astype(str)
+                        .isin(selected_services)
+                    ]
+
+        show_df(filtered, 420)
+
+        if service_col and config_col:
+
+            rank_col = find_col(
+                filtered,
+                [
+                    "ground_truth_rank",
+                    "gt_rank",
+                ],
+            )
+
+            if rank_col:
+
+                chart = filtered.copy()
+
+                chart[rank_col] = pd.to_numeric(
+                    chart[rank_col],
+                    errors="coerce",
+                )
+
+                grouped = (
+                    chart
+                    .groupby(
+                        [
+                            service_col,
+                            config_col,
+                        ],
+                        dropna=False,
+                    )[rank_col]
+                    .mean()
+                    .reset_index()
+                )
+
+                fig = px.bar(
+                    grouped,
+                    x=service_col,
+                    y=rank_col,
+                    color=config_col,
+                    barmode="group",
+                    title="Mean ground-truth rank by service and configuration",
+                )
+
+                fig.update_yaxes(
+                    autorange="reversed"
+                )
+
+                plot_theme(fig, 400)
+
+    if coverage is not None:
+
+        section("EVALUATION COVERAGE")
+
+        show_df(coverage, 220)
+
+    if ablation is not None:
+
+        section("ABLATION RESULTS")
+
+        show_df(ablation, 300)
+
+    st.warning(
+        "Research limitation: the 90 RE2-OB incidents cover repeated scenarios across a small number of ground-truth services and fault types. Treat the current metrics as exploratory benchmark results, not an independent generalization estimate. Use incident/fault-grouped validation and a held-out test set before claiming generalization."
+    )
+
+
+# -----------------------------------------------------------------------------
+# 15. SYSTEM ARCHITECTURE
+# -----------------------------------------------------------------------------
+
+elif page == "System Architecture":
+
+    page_header(
+        "System Architecture",
+        "A transparent view of the implemented research pipeline and the intended future autonomous workflow.",
+        "PLATFORM DESIGN & IMPLEMENTATION STATUS",
+    )
+
+    section("CURRENT RESEARCH PIPELINE")
+
+    stages = [
+        (
+            "01",
+            "Telemetry inputs",
+            "Metrics, application logs and distributed traces from benchmark cases.",
+        ),
+        (
+            "02",
+            "Normalization & quality",
+            "Schema checks, timestamp handling, service identity and channel coverage.",
+        ),
+        (
+            "03",
+            "Anomaly detection",
+            "Robust metric and trace analysis plus normalized log-template and temporal analysis.",
+        ),
+        (
+            "04",
+            "Evidence fusion",
+            "Service-level signal combination and exploratory candidate rankings.",
+        ),
+        (
+            "05",
+            "Benchmark evaluation",
+            "Incident-level Top-1, Top-3, MRR and configuration comparisons.",
+        ),
+        (
+            "06",
+            "Research dashboard",
+            "Interactive inspection of artifacts, limitations and evidence summaries.",
+        ),
+    ]
+
+    for number, title, body in stages:
+
+        st.markdown(
+            f'<div class="panel">'
+            f'<span class="eyebrow">{number}</span>'
+            f'<div class="panel-title">{title}</div>'
+            f'<div class="panel-copy">{body}</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
+
+    section("IMPLEMENTATION STATUS")
+
+    status = pd.DataFrame(
+        [
+            [
+                "Metric anomaly analysis",
+                "Implemented research pipeline",
+                "CSV artifacts",
+            ],
+            [
+                "Log template / temporal analysis",
+                "Implemented research pipeline",
+                "CSV artifacts",
+            ],
+            [
+                "Trace duration / dependency analysis",
+                "Implemented research pipeline",
+                "CSV artifacts",
+            ],
+            [
+                "Multi-channel ranking",
+                "Experimental",
+                "Exploratory score fusion",
+            ],
+            [
+                "Multi-incident benchmark",
+                "Implemented baseline",
+                "90 RE2-OB incidents",
+            ],
+            [
+                "LangGraph LLM agents",
+                "Planned / not represented as live agents here",
+                "Do not claim autonomous LLM investigation",
+            ],
+            [
+                "RAG with grounded citations",
+                "Prototype / planned",
+                "Not a live production retrieval service",
+            ],
+            [
+                "Sandbox remediation",
+                "Planned",
+                "No production execution",
+            ],
+            [
+                "Human approval and audit service",
+                "Planned",
+                "Dashboard is read-only",
+            ],
+        ],
+        columns=[
+            "Component",
+            "Status",
+            "Evidence / note",
+        ],
+    )
+
+    show_df(status, 360)
+
+    section("SAFETY AND SCIENTIFIC BOUNDARIES")
+
+    panel(
+        "No automatic production changes",
+        "This dashboard is a read-only research interface. It does not execute remediation against production systems.",
+    )
+
+    panel(
+        "Correlation is not causation",
+        "Service dependencies and anomaly co-occurrence support investigation, but do not prove the root cause.",
+    )
+
+    panel(
+        "Scores are not probabilities",
+        "Exploratory ranks and clipped anomaly scores should not be presented as calibrated confidence.",
+    )
+
+
+# -----------------------------------------------------------------------------
+# 16. ARTIFACT REGISTRY
+# -----------------------------------------------------------------------------
+
+elif page == "Artifact Registry":
+
+    page_header(
+        "Artifact Registry",
+        "Inspect the processed research files available to this deployment, their sizes and missing optional artifacts.",
+        "DATA INTEGRITY & PROVENANCE",
     )
 
     c1, c2, c3 = st.columns(3)
 
     with c1:
-        st.markdown("**01 / Generalization**")
-        st.caption(
-            "Grouped validation and test evaluation are "
-            "needed before making generalization claims."
+
+        metric_card(
+            "EXPECTED ARTIFACTS",
+            fmt(len(ARTIFACTS), 0),
+            "Registered by dashboard",
         )
 
     with c2:
-        st.markdown("**02 / Label consistency**")
-        st.caption(
-            "The `frontend` versus `frontendservice` "
-            "naming mismatch remains unresolved."
+
+        metric_card(
+            "AVAILABLE",
+            fmt(len(available), 0),
+            "Files found in processed directory",
         )
 
     with c3:
-        st.markdown("**03 / Trace anomaly rate**")
+
+        metric_card(
+            "MISSING",
+            fmt(len(missing_artifacts), 0),
+            "Optional or not uploaded",
+        )
+
+    section("AVAILABLE FILES")
+
+    if available:
+
+        available_df = pd.DataFrame(
+            available,
+            columns=[
+                "artifact_key",
+                "filename",
+                "bytes",
+            ],
+        )
+
+        available_df["size_mb"] = (
+            available_df["bytes"]
+            / (1024 * 1024)
+        ).round(3)
+
+        show_df(
+            available_df[
+                [
+                    "artifact_key",
+                    "filename",
+                    "size_mb",
+                ]
+            ],
+            480,
+        )
+
+    else:
+
+        missing(
+            "No registered artifacts were found. Check the FAULTLINE_DATA/processed folder."
+        )
+
+    section("MISSING / OPTIONAL FILES")
+
+    if missing_artifacts:
+
+        missing_df = pd.DataFrame(
+            missing_artifacts,
+            columns=[
+                "artifact_key",
+                "expected_filename",
+            ],
+        )
+
+        show_df(missing_df, 360)
+
         st.caption(
-            "The approximately 1% operation anomaly rate "
-            "follows the percentile threshold design; "
-            "it is not a validated RCA signal by itself."
-        )
-
-    st.markdown(
-        "<div class='section-kicker'>ARTIFACT DISCOVERY</div>",
-        unsafe_allow_html=True,
-    )
-
-    if files:
-
-        inv = pd.DataFrame([
-            {
-                "Artifact": f["name"],
-                "Type": f["extension"].replace(".", "").upper(),
-                "Size": human_size(f["bytes"]),
-                "Location": f["relative"],
-            }
-            for f in files
-        ])
-
-        st.dataframe(
-            inv.head(12),
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        if len(files) > 12:
-            st.caption(
-                f"Showing 12 of {len(files)} artifacts. "
-                "Open Artifact Registry for the full inventory."
-            )
-
-    else:
-
-        st.warning(
-            "No CSV or Parquet artifacts were discovered. "
-            "The dashboard is running, but data-dependent "
-            "sections need the research files in the repository."
-        )
-
-        st.code(
-            "FAULTLINE-AI/\n"
-            "├── app.py\n"
-            "├── requirements.txt\n"
-            "└── FAULTLINE_DATA/\n"
-            "    └── processed/\n"
-            "        ├── your_artifacts.csv\n"
-            "        └── your_artifacts.parquet",
-            language="text",
-        )
-
-
-# ============================================================================
-# PAGE 2 — INCIDENT INVESTIGATION
-# ============================================================================
-
-elif page == "Incident Investigation":
-
-    section_header(
-        "CASE FILES / RECORD INSPECTION",
-        "Incident artifact explorer",
-        "Select an incident-related file. Filters appear "
-        "only when a matching column is detected.",
-    )
-
-    item = artifact_picker(
-        "incident_file",
-        [
-            "incident",
-            "failure",
-            "case",
-            "evaluation",
-            "result",
-            "ranking",
-        ],
-    )
-
-    if item:
-
-        df = display_artifact(
-            item,
-            "incident",
-        )
-
-        if df is not None and not df.empty:
-
-            id_col = find_column(
-                list(df.columns),
-                [
-                    "incident_id",
-                    "incident",
-                    "case_id",
-                    "trace_id",
-                ],
-            )
-
-            if id_col:
-
-                values = sorted(
-                    df[id_col]
-                    .dropna()
-                    .astype(str)
-                    .unique()
-                    .tolist()
-                )
-
-                if values:
-
-                    chosen = st.selectbox(
-                        f"Filter by {id_col}",
-                        ["All incidents"] + values,
-                        key="incident_filter",
-                    )
-
-                    if chosen != "All incidents":
-
-                        filtered = df[
-                            df[id_col].astype(str) == chosen
-                        ]
-
-                        st.subheader(
-                            "Filtered incident records"
-                        )
-
-                        st.dataframe(
-                            filtered,
-                            use_container_width=True,
-                            hide_index=True,
-                        )
-
-            else:
-
-                st.info(
-                    "No obvious incident or trace identifier "
-                    "column was detected. Use the table and "
-                    "chart explorer to inspect the available schema."
-                )
-
-
-# ============================================================================
-# PAGE 3 — TELEMETRY INTELLIGENCE
-# ============================================================================
-
-elif page == "Telemetry Intelligence":
-
-    section_header(
-        "OBSERVABILITY / SIGNALS",
-        "Telemetry intelligence",
-        "Explore available metric, log, anomaly and "
-        "service-level datasets. No signal type is "
-        "assumed from the filename alone.",
-    )
-
-    item = artifact_picker(
-        "telemetry_file",
-        [
-            "metric",
-            "log",
-            "anomal",
-            "signal",
-            "service",
-            "window",
-        ],
-    )
-
-    if item:
-
-        df = display_artifact(
-            item,
-            "telemetry",
-        )
-
-        if df is not None and not df.empty:
-
-            nums = numeric_columns(df)
-
-            st.subheader("Detected schema")
-
-            schema = pd.DataFrame([
-                {
-                    "Column": str(c),
-                    "Detected type": str(df[c].dtype),
-                    "Non-null": int(df[c].notna().sum()),
-                    "Unique values": int(
-                        df[c].nunique(dropna=True)
-                    ),
-                }
-                for c in df.columns
-            ])
-
-            st.dataframe(
-                schema,
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            if nums:
-
-                selected_num = st.selectbox(
-                    "Numeric field for distribution",
-                    nums,
-                    key="telemetry_num",
-                )
-
-                values = pd.to_numeric(
-                    df[selected_num],
-                    errors="coerce",
-                ).dropna()
-
-                if not values.empty:
-
-                    fig = px.histogram(
-                        values,
-                        x=selected_num,
-                        nbins=35,
-                        title=f"Distribution · {selected_num}",
-                    )
-
-                    fig.update_layout(
-                        template="plotly_dark",
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                    )
-
-                    st.plotly_chart(
-                        fig,
-                        use_container_width=True,
-                    )
-
-            else:
-
-                st.info(
-                    "No numeric fields were detected in this preview."
-                )
-
-
-# ============================================================================
-# PAGE 4 — ROOT CAUSE ANALYSIS
-# ============================================================================
-
-elif page == "Root Cause Analysis":
-
-    section_header(
-        "RCA / EVIDENCE REVIEW",
-        "Root-cause candidate analysis",
-        "Review candidate rankings, scores and supporting "
-        "evidence where available. A ranking is not a causal proof.",
-    )
-
-    item = artifact_picker(
-        "rca_file",
-        [
-            "root_cause",
-            "ranking",
-            "candidate",
-            "evidence",
-            "fusion",
-            "explanation",
-            "graph",
-        ],
-    )
-
-    if item:
-
-        df = display_artifact(
-            item,
-            "rca",
-        )
-
-        if df is not None and not df.empty:
-
-            st.subheader("Candidate field detection")
-
-            service_col = find_column(
-                list(df.columns),
-                [
-                    "service",
-                    "candidate_service",
-                    "ground_truth_service",
-                    "suspected_service",
-                ],
-            )
-
-            rank_col = find_column(
-                list(df.columns),
-                [
-                    "rank",
-                    "candidate_rank",
-                    "gt_rank",
-                    "ground_truth_rank",
-                ],
-            )
-
-            score_col = find_column(
-                list(df.columns),
-                [
-                    "score",
-                    "ranking_score",
-                    "combined_score",
-                    "confidence",
-                    "mrr",
-                ],
-            )
-
-            detected = pd.DataFrame([
-                {
-                    "Role": "Service / candidate",
-                    "Column": service_col or "Not detected",
-                },
-                {
-                    "Role": "Rank",
-                    "Column": rank_col or "Not detected",
-                },
-                {
-                    "Role": "Score",
-                    "Column": score_col or "Not detected",
-                },
-            ])
-
-            st.dataframe(
-                detected,
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            if service_col and score_col:
-
-                work = df[
-                    [service_col, score_col]
-                    + ([rank_col] if rank_col else [])
-                ].copy()
-
-                work[score_col] = pd.to_numeric(
-                    work[score_col],
-                    errors="coerce",
-                )
-
-                work = work.dropna(
-                    subset=[score_col]
-                )
-
-                if not work.empty:
-
-                    fig = px.bar(
-                        work.head(40),
-                        x=service_col,
-                        y=score_col,
-                        color=rank_col if rank_col else None,
-                        title="Available candidate scores (first 40 rows)",
-                    )
-
-                    fig.update_layout(
-                        template="plotly_dark",
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                    )
-
-                    st.plotly_chart(
-                        fig,
-                        use_container_width=True,
-                    )
-
-            st.markdown("""
-            <div class="info-panel">
-                <p>
-                    <b>Interpretation guardrail:</b>
-                    correlation, anomaly scores, dependency
-                    edges and generated explanations are
-                    evidence sources. They do not establish
-                    causality without appropriate validation.
-                </p>
-            </div>
-            """, unsafe_allow_html=True)
-
-
-# ============================================================================
-# PAGE 5 — TRACE FORENSICS
-# ============================================================================
-
-elif page == "Trace Forensics":
-
-    section_header(
-        "DISTRIBUTED TRACING / FORENSICS",
-        "Trace forensics",
-        "Inspect trace spans, operation-level audits, "
-        "temporal summaries and parent-child evidence "
-        "when present.",
-    )
-
-    item = artifact_picker(
-        "trace_file",
-        [
-            "trace",
-            "span",
-            "parent",
-            "child",
-            "operation",
-            "temporal",
-            "dependency",
-        ],
-    )
-
-    if item:
-
-        df = display_artifact(
-            item,
-            "trace",
-        )
-
-        if df is not None and not df.empty:
-
-            columns = list(df.columns)
-
-            st.subheader("Trace field detection")
-
-            fields = [
-                (
-                    "Trace identifier",
-                    find_column(
-                        columns,
-                        ["trace_id", "traceid"],
-                    ),
-                ),
-                (
-                    "Span identifier",
-                    find_column(
-                        columns,
-                        ["span_id", "spanid"],
-                    ),
-                ),
-                (
-                    "Parent span",
-                    find_column(
-                        columns,
-                        [
-                            "parent_span_id",
-                            "parent_id",
-                            "parentspanid",
-                        ],
-                    ),
-                ),
-                (
-                    "Service",
-                    find_column(
-                        columns,
-                        ["service", "service_name"],
-                    ),
-                ),
-                (
-                    "Operation",
-                    find_column(
-                        columns,
-                        ["operation", "operation_name"],
-                    ),
-                ),
-                (
-                    "Timestamp",
-                    find_column(
-                        columns,
-                        [
-                            "timestamp",
-                            "start_time",
-                            "time",
-                        ],
-                    ),
-                ),
-                (
-                    "Duration",
-                    find_column(
-                        columns,
-                        [
-                            "duration",
-                            "duration_ms",
-                            "latency",
-                        ],
-                    ),
-                ),
-            ]
-
-            st.dataframe(
-                pd.DataFrame(
-                    fields,
-                    columns=[
-                        "Trace concept",
-                        "Detected column",
-                    ],
-                ),
-                use_container_width=True,
-                hide_index=True,
-            )
-
-            duration_col = dict(fields).get("Duration")
-
-            if duration_col:
-
-                duration = pd.to_numeric(
-                    df[duration_col],
-                    errors="coerce",
-                ).dropna()
-
-                if not duration.empty:
-
-                    fig = px.histogram(
-                        duration,
-                        x=duration_col,
-                        nbins=40,
-                        title="Span / operation duration distribution",
-                    )
-
-                    fig.update_layout(
-                        template="plotly_dark",
-                        paper_bgcolor="rgba(0,0,0,0)",
-                        plot_bgcolor="rgba(0,0,0,0)",
-                    )
-
-                    st.plotly_chart(
-                        fig,
-                        use_container_width=True,
-                    )
-
-            st.caption(
-                "Trace relationships are displayed only "
-                "when the corresponding identifier fields "
-                "exist in the selected artifact."
-            )
-
-
-# ============================================================================
-# PAGE 6 — BENCHMARK & RESEARCH
-# ============================================================================
-
-elif page == "Benchmark & Research":
-
-    section_header(
-        "EVALUATION / EXPERIMENTAL RECORD",
-        "Benchmark & research",
-        "Reported exploratory evaluation metrics and "
-        "the next validation requirements.",
-    )
-
-    st.markdown(
-        "<span class='tag'>REPORTED EXPLORATORY BASELINE</span> "
-        "<span class='tag'>NOT GROUP-VALIDATED</span>",
-        unsafe_allow_html=True,
-    )
-
-    st.subheader("Root-cause ranking comparison")
-
-    st.dataframe(
-        EXPLORATORY_RESULTS,
-        use_container_width=True,
-        hide_index=True,
-        column_config={
-            "Top-1 accuracy": st.column_config.NumberColumn(
-                format="%.2f%%"
-            ),
-            "Top-3 accuracy": st.column_config.NumberColumn(
-                format="%.2f%%"
-            ),
-            "MRR": st.column_config.NumberColumn(
-                format="%.3f"
-            ),
-            "Mean ground-truth rank": st.column_config.NumberColumn(
-                format="%.3f"
-            ),
-        },
-    )
-
-    fig = go.Figure()
-
-    for metric in [
-        "Top-1 accuracy",
-        "Top-3 accuracy",
-    ]:
-
-        fig.add_trace(
-            go.Bar(
-                name=metric,
-                x=EXPLORATORY_RESULTS["Configuration"],
-                y=EXPLORATORY_RESULTS[metric],
-            )
-        )
-
-    fig.update_layout(
-        barmode="group",
-        template="plotly_dark",
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        yaxis_title="Accuracy (%)",
-        xaxis_title="",
-        legend_title_text="",
-    )
-
-    st.plotly_chart(
-        fig,
-        use_container_width=True,
-    )
-
-    st.markdown("""
-    <div class="info-panel">
-        <b>What the current comparison says</b>
-        <p>
-            Metrics-only: Top-1 14.44%, Top-3 50.00%,
-            MRR 0.395, mean ground-truth rank 3.844.
-        </p>
-        <p>
-            Metrics + logs: Top-1 13.33%, Top-3 37.78%,
-            MRR 0.345, mean ground-truth rank 4.589.
-        </p>
-        <p>
-            All channels: Top-1 3.33%, Top-3 26.67%,
-            MRR 0.252, mean ground-truth rank 5.267.
-        </p>
-        <p>
-            The full-channel configuration did not
-            outperform metrics-only in these reported
-            exploratory results. The cause of this outcome
-            is not established by the comparison alone.
-        </p>
-    </div>
-    """, unsafe_allow_html=True)
-
-    st.subheader("Research questions")
-
-    research_questions = [
-        (
-            "RQ1",
-            "Does multi-source telemetry improve root-cause "
-            "localization compared with metrics-only baselines?",
-        ),
-        (
-            "RQ2",
-            "Does service-dependency graph evidence improve "
-            "candidate ranking compared with correlation-only approaches?",
-        ),
-        (
-            "RQ3",
-            "Does retrieval-grounded agent orchestration "
-            "reduce unsupported recommendations?",
-        ),
-    ]
-
-    for code, question in research_questions:
-
-        st.markdown(
-            f"**{code}**  {question}"
-        )
-
-    st.subheader("Validation work still required")
-
-    st.markdown("""
-    - Perform grouped validation and a held-out test
-      evaluation to assess generalization.
-    - Resolve or explicitly normalize the
-      `frontend` / `frontendservice` service-label mismatch.
-    - Audit class balance, incident grouping and leakage
-      risks across splits.
-    - Compare metrics-only, metrics + logs and all-channel
-      variants under the same split protocol.
-    - Evaluate dependency-graph contribution with a
-      controlled ablation.
-    - Evaluate retrieval-grounded recommendations for
-      faithfulness and unsupported claims.
-    - Treat the approximately 1% operation anomaly rate
-      as a threshold-design outcome until independently validated.
-    """)
-
-
-# ============================================================================
-# PAGE 7 — SYSTEM ARCHITECTURE
-# ============================================================================
-
-elif page == "System Architecture":
-
-    section_header(
-        "SYSTEM DESIGN / RESEARCH PIPELINE",
-        "System architecture",
-        "The conceptual pipeline represented by the "
-        "current FAULTLINE AI research workflow.",
-    )
-
-    stages = [
-        (
-            "01",
-            "Telemetry ingestion",
-            "Metrics · logs · distributed traces",
-            "#55d6e8",
-        ),
-        (
-            "02",
-            "Signal processing",
-            "Cleaning · normalization · anomaly evidence",
-            "#a99bff",
-        ),
-        (
-            "03",
-            "Service-level evidence",
-            "Service features · operations · dependencies",
-            "#b9f27c",
-        ),
-        (
-            "04",
-            "Candidate ranking",
-            "Correlation · multi-signal ranking · graph evidence",
-            "#ffc878",
-        ),
-        (
-            "05",
-            "Evidence-grounded investigation",
-            "Trace context · retrieved evidence · explanations",
-            "#55d6e8",
-        ),
-        (
-            "06",
-            "Benchmark evaluation",
-            "Top-k · MRR · grouped validation · ablations",
-            "#a99bff",
-        ),
-    ]
-
-    for number, title, detail, accent in stages:
-
-        st.markdown(
-            f"""
-            <div class="info-panel"
-                 style="display:flex;gap:18px;align-items:center">
-
-                <div style="
-                    font:500 17px DM Mono,monospace;
-                    color:{accent};
-                    min-width:35px
-                ">
-                    {number}
-                </div>
-
-                <div>
-                    <div style="
-                        font-size:17px;
-                        font-weight:800;
-                        color:#edf5ff
-                    ">
-                        {title}
-                    </div>
-                    <p>{detail}</p>
-                </div>
-
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    st.subheader("Research integrity boundaries")
-
-    st.markdown("""
-    - **Detection is not diagnosis:** an anomaly indicates
-      unusual behavior under a detector, not necessarily
-      the root cause.
-    - **Correlation is not causation:** service relationships
-      and temporal proximity provide evidence, not causal proof.
-    - **Ranking is not calibrated probability:** candidate
-      scores should not be described as probabilities unless
-      calibrated and evaluated.
-    - **Explanations need evidence:** generated explanations
-      should be traceable to retrieved artifacts and validated
-      against unsupported claims.
-    """)
-
-
-# ============================================================================
-# PAGE 8 — ARTIFACT REGISTRY
-# ============================================================================
-
-elif page == "Artifact Registry":
-
-    section_header(
-        "DATA GOVERNANCE / FILE INDEX",
-        "Artifact registry",
-        "Browse every discovered CSV and Parquet file. "
-        "Select a file to inspect its preview, schema "
-        "and parsing status.",
-    )
-
-    if not files:
-
-        st.warning(
-            "No CSV or Parquet artifacts discovered."
-        )
-
-        st.code(
-            "FAULTLINE_DATA/processed/",
-            language=None,
+            "Missing files do not stop the app. Pages display a clear message when an optional artifact is unavailable."
         )
 
     else:
 
-        search_term = st.text_input(
-            "Search artifact names or paths",
-            placeholder="e.g. trace, metric, ranking, step54",
+        st.success(
+            "All registered artifacts are present."
         )
 
-        filtered = (
-            [
-                f for f in files
-                if search_term.lower()
-                in (
-                    f["name"] + " " + f["relative"]
-                ).lower()
-            ]
-            if search_term
-            else files
-        )
+    section("DATA DIRECTORY")
 
-        st.markdown(
-            f"**{len(filtered):,} artifacts** "
-            "match the current view."
-        )
+    st.code(str(DATA_DIR))
 
-        registry = pd.DataFrame([
-            {
-                "Artifact": f["name"],
-                "Format": f["extension"].upper().replace(".", ""),
-                "Size": human_size(f["bytes"]),
-                "Modified": f["modified"].strftime(
-                    "%Y-%m-%d %H:%M"
-                ),
-                "Path": f["relative"],
-            }
-            for f in filtered
-        ])
-
-        st.dataframe(
-            registry,
-            use_container_width=True,
-            hide_index=True,
-        )
-
-        if filtered:
-
-            selected = st.selectbox(
-                "Inspect artifact schema",
-                filtered,
-                format_func=artifact_label,
-                key="registry_selected",
-            )
-
-            df, note, total = load_preview(
-                str(selected["path"]),
-                selected["extension"],
-                selected["bytes"],
-            )
-
-            st.caption(note)
-
-            if total is not None:
-
-                st.caption(
-                    f"Total rows reported by reader: {total:,}"
-                )
-
-            if df is None:
-
-                st.error(note)
-
-            else:
-
-                schema = pd.DataFrame([
-                    {
-                        "Column": str(c),
-                        "Dtype": str(df[c].dtype),
-                        "Non-null rows": int(
-                            df[c].notna().sum()
-                        ),
-                        "Unique values": int(
-                            df[c].nunique(dropna=True)
-                        ),
-                        "Example": (
-                            str(df[c].dropna().iloc[0])[:100]
-                            if df[c].notna().any()
-                            else "—"
-                        ),
-                    }
-                    for c in df.columns
-                ])
-
-                st.subheader("Schema profile")
-
-                st.dataframe(
-                    schema,
-                    use_container_width=True,
-                    hide_index=True,
-                )
-
-                st.subheader("Data preview")
-
-                st.dataframe(
-                    df,
-                    use_container_width=True,
-                    hide_index=True,
-                )
+    st.caption(
+        "This dashboard reads processed CSV files only. Large raw trace exports are intentionally not required for the deployed interface."
+    )
 
 
-# ============================================================================
-# FOOTER
-# ============================================================================
+# -----------------------------------------------------------------------------
+# 17. GLOBAL FOOTNOTE
+# -----------------------------------------------------------------------------
 
-st.divider()
+st.markdown("---")
 
 st.markdown(
     """
@@ -2022,15 +2785,15 @@ st.markdown(
         display:flex;
         justify-content:space-between;
         gap:12px;
-        flex-wrap:wrap;
-        color:#758ba5;
-        font:10px DM Mono,monospace;
-        letter-spacing:.08em
+        flex-wrap:wrap
     ">
-        <span>FAULTLINE AI · FRONTIER//26</span>
-        <span>
-            RESEARCH DASHBOARD · EXPLORATORY EVIDENCE ONLY
-        </span>
+      <span class="small-muted">
+        FAULTLINE AI • FRONTIER//26 • Research dashboard
+      </span>
+
+      <span class="small-muted">
+        Evidence-first analysis • Read-only deployment • Human oversight
+      </span>
     </div>
     """,
     unsafe_allow_html=True,
