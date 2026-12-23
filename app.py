@@ -1,4 +1,3 @@
-
 # =============================================================================
 # FAULTLINE AI | Research Reliability Intelligence Dashboard
 # FRONTIER//26 | Evidence-first, research-oriented build
@@ -8,6 +7,7 @@ from pathlib import Path
 import math
 import re
 import json
+import html
 
 import numpy as np
 import pandas as pd
@@ -256,6 +256,61 @@ small {
   margin:24px 0 10px;
 }
 
+/* CUSTOM NOTICE PANELS
+   Replaces Streamlit's native white alert boxes. */
+
+.faultline-notice {
+  background:linear-gradient(135deg,#172a42 0%,#101c2e 100%) !important;
+  border:1px solid #405a78 !important;
+  border-left:4px solid #56d8e8 !important;
+  border-radius:13px !important;
+  padding:15px 18px !important;
+  margin:12px 0 17px 0 !important;
+  box-shadow:0 7px 20px rgba(0,0,0,.18) !important;
+}
+
+.faultline-notice-title {
+  font-family:'DM Mono',monospace !important;
+  font-size:10px !important;
+  font-weight:500 !important;
+  letter-spacing:1.5px !important;
+  text-transform:uppercase !important;
+  color:#56d8e8 !important;
+  margin-bottom:7px !important;
+}
+
+.faultline-notice-body {
+  color:#edf4ff !important;
+  font-family:Inter,sans-serif !important;
+  font-size:12px !important;
+  line-height:1.7 !important;
+  opacity:1 !important;
+}
+
+.faultline-notice.warning {
+  border-left-color:#f4c16b !important;
+}
+
+.faultline-notice.warning .faultline-notice-title {
+  color:#f4c16b !important;
+}
+
+.faultline-notice.success {
+  border-left-color:#55d6a4 !important;
+}
+
+.faultline-notice.success .faultline-notice-title {
+  color:#55d6a4 !important;
+}
+
+.faultline-notice.error {
+  border-left-color:#ff7188 !important;
+}
+
+.faultline-notice.error .faultline-notice-title {
+  color:#ff9aaa !important;
+}
+
 /* STREAMLIT METRICS */
 
 div[data-testid="stMetric"] {
@@ -275,7 +330,7 @@ div[data-testid="stMetricValue"] * {
   color:#ffffff !important;
 }
 
-/* ALERTS */
+/* FALLBACK ALERT STYLING */
 
 div[data-testid="stAlert"] {
   background:linear-gradient(120deg,#172b43,#111e30) !important;
@@ -285,8 +340,12 @@ div[data-testid="stAlert"] {
   color:#ffffff !important;
 }
 
-div[data-testid="stAlert"] * {
-  color:#ffffff !important;
+div[data-testid="stAlert"] p,
+div[data-testid="stAlert"] span,
+div[data-testid="stAlert"] div,
+div[data-testid="stAlert"] strong {
+  color:#edf4ff !important;
+  opacity:1 !important;
 }
 
 /* DATA TABLES */
@@ -620,9 +679,9 @@ def page_header(
     st.markdown(
         f"""
         <div class="page-hero">
-          <div class="eyebrow">{section}</div>
-          <div class="page-title">{title}</div>
-          <div class="page-desc">{description}</div>
+          <div class="eyebrow">{html.escape(str(section))}</div>
+          <div class="page-title">{html.escape(str(title))}</div>
+          <div class="page-desc">{html.escape(str(description))}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -632,14 +691,14 @@ def page_header(
 def section(title, subtitle=None):
 
     st.markdown(
-        f'<div class="section-label">{title}</div>',
+        f'<div class="section-label">{html.escape(str(title))}</div>',
         unsafe_allow_html=True,
     )
 
     if subtitle:
 
         st.markdown(
-            f'<div class="small-muted">{subtitle}</div>',
+            f'<div class="small-muted">{html.escape(str(subtitle))}</div>',
             unsafe_allow_html=True,
         )
 
@@ -649,9 +708,9 @@ def metric_card(label, value, caption=""):
     st.markdown(
         f"""
         <div class="metric-card">
-          <div class="metric-label">{label}</div>
-          <div class="metric-value">{value}</div>
-          <div class="metric-caption">{caption}</div>
+          <div class="metric-label">{html.escape(str(label))}</div>
+          <div class="metric-value">{html.escape(str(value))}</div>
+          <div class="metric-caption">{html.escape(str(caption))}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -662,9 +721,36 @@ def panel(title, body):
 
     st.markdown(
         f'<div class="panel">'
-        f'<div class="panel-title">{title}</div>'
-        f'<div class="panel-copy">{body}</div>'
+        f'<div class="panel-title">{html.escape(str(title))}</div>'
+        f'<div class="panel-copy">{html.escape(str(body))}</div>'
         f'</div>',
+        unsafe_allow_html=True,
+    )
+
+
+# FIX: Use custom HTML notice panels instead of native Streamlit alerts.
+# This prevents white backgrounds and unreadable text across the app.
+
+def notice(title, body, accent="info"):
+
+    accent_class = {
+        "info": "",
+        "warning": "warning",
+        "success": "success",
+        "error": "error",
+    }.get(accent, "")
+
+    st.markdown(
+        f"""
+        <div class="faultline-notice {accent_class}">
+          <div class="faultline-notice-title">
+            {html.escape(str(title))}
+          </div>
+          <div class="faultline-notice-body">
+            {html.escape(str(body))}
+          </div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
@@ -673,7 +759,11 @@ def show_df(df, height=360):
 
     if df is None or df.empty:
 
-        st.info("No rows are available in this artifact.")
+        notice(
+            "NO DATA AVAILABLE",
+            "No rows are available in this artifact.",
+            "info",
+        )
         return
 
     st.dataframe(
@@ -686,7 +776,11 @@ def show_df(df, height=360):
 
 def missing(message):
 
-    st.info(message)
+    notice(
+        "DATA UNAVAILABLE",
+        message,
+        "warning",
+    )
 
 
 # -----------------------------------------------------------------------------
@@ -1440,11 +1534,12 @@ elif page == "Incident Investigation":
                 .unique()
             )
 
-            # FIX: Protect against empty or invalid incident IDs.
             if not cases:
 
-                st.warning(
-                    "No valid incident IDs found in benchmark results."
+                notice(
+                    "NO VALID INCIDENTS",
+                    "No valid incident IDs were found in benchmark results.",
+                    "warning",
                 )
                 st.stop()
 
@@ -1626,8 +1721,10 @@ elif page == "Incident Investigation":
                         "Dependency edge artifact unavailable."
                     )
 
-            st.warning(
-                "Important: the incident-level benchmark file contains ranking outcomes. It does not contain the full per-incident metric/log/trace evidence for all 90 benchmark cases. Do not interpret a rank as causal proof."
+            notice(
+                "EVIDENCE LIMITATION",
+                "The incident-level benchmark file contains ranking outcomes. It does not contain the full per-incident metric/log/trace evidence for all 90 benchmark cases. Do not interpret a rank as causal proof.",
+                "warning",
             )
 
 
@@ -2013,8 +2110,10 @@ elif page == "Root Cause Analysis":
 
                 plot_theme(fig, 400)
 
-            st.warning(
-                "A ranking is a prioritization of evidence, not a causal conclusion. Confirm with incident context and controlled experiments."
+            notice(
+                "RANKING IS NOT CAUSATION",
+                "A ranking is a prioritization of evidence, not a causal conclusion. Confirm with incident context and controlled experiments.",
+                "warning",
             )
 
     with tabs[1]:
@@ -2054,8 +2153,10 @@ elif page == "Root Cause Analysis":
 
             if built is None:
 
-                st.warning(
-                    "The dependency file was found, but recognizable source and target columns were not detected."
+                notice(
+                    "DEPENDENCY SCHEMA NOT RECOGNIZED",
+                    "The dependency file was found, but recognizable source and target columns were not detected.",
+                    "warning",
                 )
 
                 show_df(edges)
@@ -2088,7 +2189,6 @@ elif page == "Root Cause Analysis":
             "root_cause_explanations"
         )
 
-        # FIX: Also handle an existing but empty explanations CSV.
         if explanations is None or explanations.empty:
 
             missing(
@@ -2229,8 +2329,10 @@ elif page == "Trace Forensics":
                 "Operation-normalized trace artifacts unavailable."
             )
 
-        st.caption(
-            "The 99th-percentile operation threshold makes anomaly rates similar by construction. Do not interpret the resulting rank as a validated RCA score."
+        notice(
+            "TRACE INTERPRETATION LIMITATION",
+            "The 99th-percentile operation threshold makes anomaly rates similar by construction. Do not interpret the resulting rank as a validated RCA score.",
+            "warning",
         )
 
     with tabs[2]:
@@ -2316,7 +2418,6 @@ elif page == "Benchmark & Research":
             ["configuration", "config"],
         )
 
-        # FIX: Recognize alternate Top-1 and Top-3 column names.
         metric_cols = [
             c
             for c in [
@@ -2349,7 +2450,6 @@ elif page == "Benchmark & Research":
                 subset=["score"]
             )
 
-            # Normalize percentage-valued Top-1 / Top-3 scores.
             percentage_metrics = [
                 "top1_accuracy",
                 "top1_rate",
@@ -2527,8 +2627,10 @@ elif page == "Benchmark & Research":
 
         show_df(ablation, 300)
 
-    st.warning(
-        "Research limitation: the 90 RE2-OB incidents cover repeated scenarios across a small number of ground-truth services and fault types. Treat the current metrics as exploratory benchmark results, not an independent generalization estimate. Use incident/fault-grouped validation and a held-out test set before claiming generalization."
+    notice(
+        "RESEARCH LIMITATION",
+        "The 90 RE2-OB incidents cover repeated scenarios across a small number of ground-truth services and fault types. Treat the current metrics as exploratory benchmark results, not an independent generalization estimate. Use incident/fault-grouped validation and a held-out test set before claiming generalization.",
+        "warning",
     )
 
 
@@ -2584,8 +2686,8 @@ elif page == "System Architecture":
         st.markdown(
             f'<div class="panel">'
             f'<span class="eyebrow">{number}</span>'
-            f'<div class="panel-title">{title}</div>'
-            f'<div class="panel-copy">{body}</div>'
+            f'<div class="panel-title">{html.escape(title)}</div>'
+            f'<div class="panel-copy">{html.escape(body)}</div>'
             f'</div>',
             unsafe_allow_html=True,
         )
@@ -2760,8 +2862,10 @@ elif page == "Artifact Registry":
 
     else:
 
-        st.success(
-            "All registered artifacts are present."
+        notice(
+            "DATA INTEGRITY VERIFIED",
+            "All registered artifacts are present.",
+            "success",
         )
 
     section("DATA DIRECTORY")
